@@ -205,10 +205,10 @@ function arcSVG(x1,x2,y,label,color){
  return `<path d="M ${x1} ${y} Q ${mid} ${y-52} ${x2} ${y}" fill="none" stroke="${color}" stroke-width="3"/>`+
   `<circle cx="${x1}" cy="${y}" r="4" fill="${color}"/><circle cx="${x2}" cy="${y}" r="4" fill="${color}"/>`+chip(mid,y-38,label,color);
 }
-function bracketSVG(xa,xb,y,label,color,above,ticks){
- const x1=Math.min(xa,xb),x2=Math.max(xa,xb),mid=(x1+x2)/2,dir=above?-1:1;
- let s=`<path d="M ${x1} ${y+dir*14} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y+dir*14}" fill="none" stroke="${color}" stroke-width="3"/>`;
- (ticks||[]).forEach(tx=>{s+=`<line x1="${tx}" y1="${y}" x2="${tx}" y2="${y+dir*10}" stroke="${color}" stroke-width="3"/>`});
+function bracketSVG(xa,xb,y,label,color,above,ticks,downTicks){
+ const x1=Math.min(xa,xb),x2=Math.max(xa,xb),mid=(x1+x2)/2,dir=above?-1:1,tickDir=downTicks?1:dir;
+ let s=`<path d="M ${x1} ${y+tickDir*14} L ${x1} ${y} L ${x2} ${y} L ${x2} ${y+tickDir*14}" fill="none" stroke="${color}" stroke-width="3"/>`;
+ (ticks||[]).forEach(tx=>{s+=`<line x1="${tx}" y1="${y}" x2="${tx}" y2="${y+tickDir*10}" stroke="${color}" stroke-width="3"/>`});
  return s+chip(mid,y+dir*26,label,color);
 }
 function inputFO(x,y,w,h,id,val,cls,size){
@@ -247,9 +247,10 @@ function annSVG(row,ann){
  (ann.arcs||[]).forEach(a=>{s+=arcSVG(row.centers[a.from],row.centers[a.to],row.top-6,a.label,a.color||COL.cy)});
  (ann.brackets||[]).forEach(b=>{
   const above=b.pos==='above';
-  const y=above?row.top-34:row.bottom+34;
-  const ticks=[];for(let i=Math.min(b.from,b.to);i<=Math.max(b.from,b.to);i++)ticks.push(row.centers[i]);
-  s+=bracketSVG(row.centers[b.from],row.centers[b.to],y,b.label,b.color||COL.pink,above,ticks);
+  const y=above?row.top-(b.yOff||34):row.bottom+34;
+  const tickIdx=b.ticks||Array.from({length:Math.abs(b.to-b.from)+1},(_,k)=>Math.min(b.from,b.to)+k);
+  const ticks=tickIdx.map(i=>row.centers[i]);
+  s+=bracketSVG(row.centers[b.from],row.centers[b.to],y,b.label,b.color||COL.pink,above,ticks,b.downTicks);
  });
  if(ann.badgeAbove)s+=chip(row.centers[ann.badgeAbove.idx],row.top-46,ann.badgeAbove.label,COL.pink)+
   `<path d="M ${row.centers[ann.badgeAbove.idx]} ${row.top-28} L ${row.centers[ann.badgeAbove.idx]} ${row.top-8}" stroke="${COL.pink}" stroke-width="3" marker-end="url(#arr)"/>`;
@@ -284,8 +285,8 @@ function boardHTML(p,vals,hi,ann,play){
    if(play)s+=inputFO(cx-36,116,72,48,'n'+i,inputs['n'+i],inputCls('n'+i),28);
    else if(vals['n'+i]!=null&&vals['n'+i]!=='')s+=txt(cx,150,vals['n'+i],mid?COL.green:COL.txt,30);
   });
-  if(play)s+=bracketSVG(centers[0],centers[n-1],222,(lang==='ar'?'المجموع ':'Total ')+p.total,COL.gold,false,centers);
-  return svgWrap(play?300:224,s,'consecutive circles');
+  if(play)s+=bracketSVG(centers[0],centers[n-1],70,(lang==='ar'?'المجموع ':'Total ')+p.total,COL.gold,true,centers,true);
+  return svgWrap(play?228:224,s,'consecutive circles');
  }
  if(p.type==='chain'||p.type==='row8'){
   const n=p.type==='chain'?5:p.type==='row8'?8:p.n;
@@ -294,23 +295,22 @@ function boardHTML(p,vals,hi,ann,play){
   if(p.type==='row8'){cellVals=p.seq.map((v,i)=>i===0||i===7?v:(vals['x'+i]??''));given=[0,7];
    if(play)inputIds=p.seq.map((v,i)=>i===0||i===7?null:'x'+i)}
   if(p.type==='consecutive'){cellVals=p.seq.map((v,i)=>vals['n'+i]??'');if(play)inputIds=p.seq.map((v,i)=>'n'+i)}
-  const yTop=ann.brackets&&ann.brackets.some(b=>b.pos==='above')||ann.badgeAbove?128:104;
+  const yTop=play&&p.type==='chain'?164:(ann.brackets&&ann.brackets.some(b=>b.pos==='above')||ann.badgeAbove?128:104);
   const row=cellRow(n,cellVals,hi,given,inputIds,yTop);
   let s='';
   if(p.type==='chain'){
    p.pairs.forEach((v,i)=>{s+=arcSVG(row.centers[i],row.centers[i+1],row.top-6,v,COL.cy)});
-   if(play||ann.ends){
-    s+=annSVG(row,{dots:[0,4],brackets:[{from:0,to:4,label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'below'}]});
+   if(play){
+    s+=annSVG(row,{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'above',yOff:92,downTicks:true}]});
+   }else if(ann.ends){
+    s+=annSVG(row,{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'below'}]});
    }
   }
   if(p.type==='row8'&&play){
-   s+=annSVG(row,{brackets:[{from:0,to:2,label:String(p.total),color:COL.pink,pos:'below'}]});
-  }
-  if(p.type==='consecutive'&&play){
-   s+=annSVG(row,{brackets:[{from:0,to:n-1,label:(lang==='ar'?'المجموع ':'Total ')+p.total,color:COL.gold,pos:'below'}]});
+   s+=annSVG(row,{brackets:[{from:0,to:2,label:String(p.total),color:COL.pink,pos:'above',yOff:30,downTicks:true}]});
   }
   s=row.svg+s+annSVG(row,ann);
-  const h=row.bottom+(ann.brackets&&ann.brackets.some(b=>b.pos==='below')||play?104:36);
+  const h=row.bottom+(ann.brackets&&ann.brackets.some(b=>b.pos==='below')?104:36);
   return svgWrap(h,s,p.type);
  }
  if(p.type==='unknown'){
@@ -521,13 +521,13 @@ function present(p){
     L(`يبقى ${neigh}، وهو مجموع الخانتين المجاورتين للطرفين.` ,`That leaves ${neigh}, the sum of the two cells next to the ends.`),
     L('اجمع الزوجين حول الوسط واحذف منهما هذا المجموع، فيبقى ضعف الوسطى.','Add the pairs around the centre and remove that sum; twice the centre remains.')],
    scenes:[
-    {t:L('اللغز','The puzzle'),b:L('مجاميع كل زوج متجاور فوق الأقواس، ومجموع الطرفين تحت.','Each adjacent pair sum sits on its arc, and the ends sum below.'),vals:{},hi:[],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(p.pairs.join(' , '))},
-    {t:L('نجمع الزوجين الطرفيين','Add the outer pairs'),b:L(`الزوجان الطرفيان ${p.pairs[0]} و${p.pairs[3]}، ومجموع الطرفين ${p.ends}.`,`The outer pairs are ${p.pairs[0]} and ${p.pairs[3]}, and the ends sum to ${p.ends}.`),vals:{},hi:[0,4],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[0]} + ${p.pairs[3]} = ${outer}`)},
-    {t:L('نحذف الطرفين','Remove the ends'),b:L(`نحذف مجموع الطرفين ${p.ends} من ${outer}، فيبقى ${neigh} وهو مجموع الخانتين المجاورتين للطرفين.`,`Remove the ends sum ${p.ends} from ${outer}; ${neigh} remains, the sum of the two cells next to the ends.`),vals:{},hi:[1,3],ann:{ends:true,cross:[0,4],arcs:[{from:1,to:3,label:`${neigh}`,color:COL.gold}],brackets:[{from:0,to:4,label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${outer} − ${p.ends} = ${neigh}`)},
+    {t:L('اللغز','The puzzle'),b:L('مجاميع كل زوج متجاور فوق الأقواس، ومجموع الطرفين تحت.','Each adjacent pair sum sits on its arc, and the ends sum below.'),vals:{},hi:[],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(p.pairs.join(' , '))},
+    {t:L('نجمع الزوجين الطرفيين','Add the outer pairs'),b:L(`الزوجان الطرفيان ${p.pairs[0]} و${p.pairs[3]}، ومجموع الطرفين ${p.ends}.`,`The outer pairs are ${p.pairs[0]} and ${p.pairs[3]}, and the ends sum to ${p.ends}.`),vals:{},hi:[0,4],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[0]} + ${p.pairs[3]} = ${outer}`)},
+    {t:L('نحذف الطرفين','Remove the ends'),b:L(`نحذف مجموع الطرفين ${p.ends} من ${outer}، فيبقى ${neigh} وهو مجموع الخانتين المجاورتين للطرفين.`,`Remove the ends sum ${p.ends} from ${outer}; ${neigh} remains, the sum of the two cells next to the ends.`),vals:{},hi:[1,3],ann:{ends:true,cross:[0,4],arcs:[{from:1,to:3,label:`${neigh}`,color:COL.gold}],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${outer} − ${p.ends} = ${neigh}`)},
     {t:L('حول الوسطى','Around the centre'),b:L('الزوجان حول الوسطى مجموعهما '+M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)+'.','The pairs around the centre add to '+M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)+'.'),vals:{},hi:[1,2,3],ann:{brackets:[{from:1,to:3,label:`${inner}`,color:COL.cy,pos:'below'}]},badge:M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)},
     {t:L('ضعف الوسطى','Twice the centre'),b:L(`نحذف مجموع المجاورتين ${neigh} من ${inner}، فيبقى ${dbl}. وبما أن الخانة الوسطى تكررت في الحساب مرتين نقسم على 2.`,`Remove the neighbours sum ${neigh} from ${inner}; ${dbl} remains. The centre cell was counted twice, so divide by 2.`),vals:{c2:centre},hi:[2],ann:{badgeAbove:{idx:2,label:`${dbl}`}},badge:M(`${inner} − ${neigh} = ${dbl}`)+' ، '+M(`${dbl} ÷ 2 = ${centre}`)},
-    {t:L('نتسلسل للخارج','Cascade outward'),b:L('كل خانة هي مجموع زوجها ناقص جارتها المعلومة.','Each cell is its pair sum minus its known neighbour.'),vals:{c1:S.c1,c2:centre,c3:S.c3},hi:[1,3],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[2]} − ${centre} = ${S.c3}`)+' ، '+M(`${p.pairs[1]} − ${centre} = ${S.c1}`)},
-    {t:L('نكمل الطرفين','Complete the ends'),b:L('ونتحقق أن مجموعهما هو الرقم الذهبي.','And check that their sum is the golden number.'),vals:{...S},hi:[],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,label:`${p.ends}`,color:COL.green,pos:'below'}]},badge:M(`${p.pairs[0]} − ${S.c1} = ${S.c0}`)+' ، '+M(`${p.pairs[3]} − ${S.c3} = ${S.c4}`)+' ، '+M(`${S.c0} + ${S.c4} = ${p.ends}`)},
+    {t:L('نتسلسل للخارج','Cascade outward'),b:L('كل خانة هي مجموع زوجها ناقص جارتها المعلومة.','Each cell is its pair sum minus its known neighbour.'),vals:{c1:S.c1,c2:centre,c3:S.c3},hi:[1,3],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[2]} − ${centre} = ${S.c3}`)+' ، '+M(`${p.pairs[1]} − ${centre} = ${S.c1}`)},
+    {t:L('نكمل الطرفين','Complete the ends'),b:L('ونتحقق أن مجموعهما هو الرقم الذهبي.','And check that their sum is the golden number.'),vals:{...S},hi:[],ann:{ends:true,dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.green,pos:'below'}]},badge:M(`${p.pairs[0]} − ${S.c1} = ${S.c0}`)+' ، '+M(`${p.pairs[3]} − ${S.c3} = ${S.c4}`)+' ، '+M(`${S.c0} + ${S.c4} = ${p.ends}`)},
    ]};
  }
  if(p.type==='network'){
