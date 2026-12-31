@@ -258,6 +258,8 @@ function annSVG(row,ann){
 }
 const DEFS=`<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="${COL.pink}"/></marker></defs>`;
 function svgWrap(h,inner,label){return `<svg class="board-svg" viewBox="0 0 680 ${h}" role="img" aria-label="${label||'board'}" font-family="'IBM Plex Sans Arabic','Noto Sans Arabic',sans-serif">${DEFS}${inner}</svg>`}
+/* Arabic boards read right-to-left: mirror x positions (values stay attached to their shapes). */
+const X=x=>lang==='ar'?680-x:x;
 function shapeSVG(kind,cx,cy,r,val,hi,inputId,mirrorId){
  const col=kind==='circle'?COL.cy:kind==='square'?COL.gold:COL.pink;
  let s='';
@@ -318,13 +320,13 @@ function boardHTML(p,vals,hi,ann,play){
  if(p.type==='unknown'){
   if(ann.mode){
    const partName=p.d===4?L('أرباع','quarters'):p.d===2?L('أنصاف','halves'):L('أخماس','fifths');
-   const quarter=(cx,cy,r,fill)=>{const a=2*Math.PI/p.d,x2=cx+r*Math.sin(a),y2=cy-r*Math.cos(a);
-     return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${COL.txt}" stroke-width="3"/><path d="M ${cx} ${cy} L ${cx} ${cy-r} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${fill}"/>`};
+   const quarter=(cx,cy,r,fill)=>{const a=2*Math.PI/p.d,dir=lang==='ar'?-1:1,x2=cx+dir*r*Math.sin(a),y2=cy-r*Math.cos(a);
+     return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${COL.txt}" stroke-width="3"/><path d="M ${cx} ${cy} L ${cx} ${cy-r} A ${r} ${r} 0 0 ${lang==='ar'?0:1} ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${fill}"/>`};
    let s='';
    if(ann.mode==='problem'){
     const r=p.m>=4?42:52,step=2*r+16,groupW=2*r+44+p.m*step-16,x0=340-groupW/2+r;
-    s+=quarter(x0,130,r,COL.gold)+txt(x0+r+22,142,'+',COL.txt,36);
-    for(let i=0;i<p.m;i++)s+=shapeSVG('circle',x0+2*r+44+r+i*step,130,r,'',true);
+    s+=quarter(X(x0),130,r,COL.gold)+txt(X(x0+r+22),142,'+',COL.txt,36);
+    for(let i=0;i<p.m;i++)s+=shapeSVG('circle',X(x0+2*r+44+r+i*step),130,r,'',true);
     s+=txt(340,262,'= '+p.total,COL.gold,38);
     return svgWrap(310,s,'problem');
    }
@@ -337,7 +339,7 @@ function boardHTML(p,vals,hi,ann,play){
    }
    if(ann.mode==='gather'){
     const parts=p.m*p.d+1,per=7;
-    for(let i=0;i<parts;i++){const cx=110+(i%per)*78,cy=100+Math.floor(i/per)*104;
+    for(let i=0;i<parts;i++){const cx=X(110+(i%per)*78),cy=100+Math.floor(i/per)*104;
      s+=quarter(cx,cy,32,i===parts-1?COL.gold:COL.cy);}
     s+=txt(340,100+Math.ceil(parts/per)*104+16,`${parts} × ? = ${p.total}`,COL.gold,27);
     return svgWrap(150+Math.ceil(parts/per)*104,s,'gather parts');
@@ -353,12 +355,12 @@ function boardHTML(p,vals,hi,ann,play){
    s+=txt(340,300,`${p.solution.x} ÷ ${p.d} + ${p.solution.x} × ${p.m} = ${p.total}`,COL.green,27);
    return svgWrap(348,s,'whole circle');
   }
-  let s=shapeSVG('circle',150,110,52,'',hi.includes('x'),play?'x':null);
-  if(!play&&vals.x)s+=txt(150,119,vals.x,COL.cy,28);
-  s+=txt(232,122,'÷ '+p.d,COL.txt,34);
-  s+=shapeSVG('circle',330,110,52,'',hi.includes('x'),null,play?'x':null);
-  if(!play&&vals.x)s+=txt(330,119,vals.x,COL.cy,28);
-  s+=txt(415,122,'× '+p.m,COL.txt,34)+txt(490,122,'=',COL.txt,34)+txt(560,122,p.total,COL.gold,38);
+  let s=shapeSVG('circle',X(150),110,52,'',hi.includes('x'),play?'x':null);
+  if(!play&&vals.x)s+=txt(X(150),119,vals.x,COL.cy,28);
+  s+=txt(X(232),122,'÷ '+p.d,COL.txt,34);
+  s+=shapeSVG('circle',X(330),110,52,'',hi.includes('x'),null,play?'x':null);
+  if(!play&&vals.x)s+=txt(X(330),119,vals.x,COL.cy,28);
+  s+=txt(X(415),122,'× '+p.m,COL.txt,34)+txt(X(490),122,'=',COL.txt,34)+txt(X(560),122,p.total,COL.gold,38);
   return svgWrap(220,s,'unknown');
  }
  if(p.type==='scale'){
@@ -369,13 +371,13 @@ function boardHTML(p,vals,hi,ann,play){
    let s=ann.mode==='subst'?chip(340,44,String(p.total),COL.txt):'';
    const rowY=150;
    if(ann.mode==='subst'){
-    s+=shapeSVG('square',215,rowY,42,vals.square??'');
-    s+=shapeSVG('square',330,rowY,42,vals.square??'');
-    s+=shapeSVG('circle',445,rowY,42,vals.circle??'',true);
-    s+=txt(272,162,'+',COL.txt,32)+txt(387,162,'+',COL.txt,32);
+    s+=shapeSVG('square',X(215),rowY,42,vals.square??'');
+    s+=shapeSVG('square',X(330),rowY,42,vals.square??'');
+    s+=shapeSVG('circle',X(445),rowY,42,vals.circle??'',true);
+    s+=txt(X(272),162,'+',COL.txt,32)+txt(X(387),162,'+',COL.txt,32);
     s+=txt(340,238,L('نشيل الدائرة ونحط مكانها ثلاثة مربعات','Remove the circle and put three squares in its place'),COL.pink,21);
-    s+=shapeSVG('circle',150,340,40,'',true)+txt(225,352,'=',COL.txt,32);
-    [300,395,490].forEach(x=>{s+=shapeSVG('square',x,340,40,'',true)});
+    s+=shapeSVG('circle',X(150),340,40,'',true)+txt(X(225),352,'=',COL.txt,32);
+    [300,395,490].forEach(x=>{s+=shapeSVG('square',X(x),340,40,'',true)});
     return svgWrap(430,s,'substitution');
    }
    [110,220,330,440,550].forEach(x=>{s+=shapeSVG('square',x,rowY,42,vals.square??'',true)});
@@ -383,7 +385,7 @@ function boardHTML(p,vals,hi,ann,play){
    return svgWrap(320,s,'five squares');
   }
   let s='';
-  const tri=[150,78],ci1=[92,232],sq1=[228,232],tot=[452,64],sq2=[340,232],sq3=[452,232],ci2=[564,232],ciB=[340,392],bsq=[[228,232],[340,232],[452,232]];
+  const tri=[X(150),78],ci1=[X(92),232],sq1=[X(228),232],tot=[X(452),64],sq2=[340,232],sq3=[X(452),232],ci2=[X(564),232],ciB=[340,392],bsq=[[X(228),232],[340,232],[X(452),232]];
   /* connectors stop at shape borders */
   s+=lineTo(tri[0],tri[1],ci1[0],ci1[1],52,46);
   s+=lineTo(tri[0],tri[1],sq1[0],sq1[1],52,46);
@@ -409,14 +411,14 @@ function boardHTML(p,vals,hi,ann,play){
   return svgWrap(492,s,'network');
  }
  if(p.type==='tree'){
-  const B={root:[340,56,p.root],a:[215,166,vals.a??''],b:[465,166,vals.b??''],c:[130,282,vals.c??''],d:[340,282,vals.d??''],e:[550,282,p.e],f:[72,398,p.f],g:[196,398,p.g]};
+  const B={root:[340,56,p.root],a:[X(215),166,vals.a??''],b:[X(465),166,vals.b??''],c:[X(130),282,vals.c??''],d:[340,282,vals.d??''],e:[X(550),282,p.e],f:[X(72),398,p.f],g:[X(196),398,p.g]};
   const E=[['root','a'],['root','b'],['a','c'],['a','d'],['b','d'],['b','e'],['c','f'],['c','g']];
   let s='';
   E.forEach(([u,v])=>{s+=lineTo(B[u][0],B[u][1],B[v][0],B[v][1],40,40)});
   Object.entries(B).forEach(([k,[x,y,v]])=>{
    const isHi=hi.includes(k),shared=k==='d';
    s+=`<rect x="${x-46}" y="${y-34}" width="92" height="68" rx="13" fill="${shared?'rgba(245,197,66,.12)':COL.panel}" stroke="${isHi?COL.pink:COL.gold}" stroke-width="${isHi?5:3}"/>`;
-   if(shared)s+=`<circle cx="${x+34}" cy="${y-22}" r="6" fill="${COL.gold}"/>`;
+   if(shared)s+=`<circle cx="${x+(lang==='ar'?-34:34)}" cy="${y-22}" r="6" fill="${COL.gold}"/>`;
    if(play&&['a','b','c','d'].includes(k))s+=inputFO(x-40,y-24,80,48,k,inputs[k],inputCls(k),28);
    else if(v!==''&&v!=null)s+=txt(x,y+10,v,isHi?COL.pink:COL.txt,28);
   });
@@ -424,11 +426,44 @@ function boardHTML(p,vals,hi,ann,play){
   return svgWrap(ann.badge?512:452,s,'sum tree');
  }
  if(p.type==='pairwise'){
+  if(ann.mode==='subtract'){
+   const one=(p.ct+p.ts+p.sc)/2;
+   const cols=lang==='ar'?{square:530,circle:390,triangle:250}:{square:150,circle:290,triangle:430};
+   const eqX=lang==='ar'?102:578,plusX=lang==='ar'?[460,320]:[220,360];
+   const order=['square','circle','triangle'];
+   const outline=(k,x,y,r)=>k==='circle'?`<circle cx="${x}" cy="${y}" r="${r+6}" fill="none" stroke="${COL.green}" stroke-width="3" stroke-dasharray="7 6"/>`
+    :k==='square'?`<rect x="${x-r-6}" y="${y-r-6}" width="${2*r+12}" height="${2*r+12}" rx="13" fill="none" stroke="${COL.green}" stroke-width="3" stroke-dasharray="7 6"/>`
+    :`<polygon points="${x},${y-r-14} ${x-r-12},${y+r+6} ${x+r+12},${y+r+6}" fill="none" stroke="${COL.green}" stroke-width="3" stroke-dasharray="7 6" stroke-linejoin="round"/>`;
+   let s='';
+   /* total row: one of each shape, no values yet */
+   order.forEach(k=>{s+=shapeSVG(k,cols[k],62,34,'',false)});
+   s+=txt(plusX[0],74,'+',COL.txt,30)+txt(plusX[1],74,'+',COL.txt,30)+txt(eqX,74,'= '+one,COL.gold,32);
+   s+=`<line x1="70" y1="122" x2="610" y2="122" stroke="${COL.line}" stroke-width="2" stroke-dasharray="8 8" opacity=".55"/>`;
+   const rows=[{pair:['circle','triangle'],sum:p.ct,remain:'square'},
+               {pair:['triangle','square'],sum:p.ts,remain:'circle'},
+               {pair:['square','circle'],sum:p.sc,remain:'triangle'}];
+   rows.forEach((row,r)=>{
+    const y=182+r*94;
+    s+=txt(plusX[0],y+9,'+','#5b6ca8',26)+txt(plusX[1],y+9,'+','#5b6ca8',26);
+    order.forEach(k=>{
+     const x=cols[k];
+     if(k===row.remain){
+      s+=outline(k,x,y,32)+shapeSVG(k,x,y,32,p.solution[k],false);
+     }else{
+      s+=`<g opacity=".16">${shapeSVG(k,x,y,32,'',false)}</g>`;
+      s+=`<line x1="${x-24}" y1="${y-24}" x2="${x+24}" y2="${y+24}" stroke="${COL.red}" stroke-width="3.5"/>`;
+      s+=`<line x1="${x+24}" y1="${y-24}" x2="${x-24}" y2="${y+24}" stroke="${COL.red}" stroke-width="3.5"/>`;
+     }
+    });
+    s+=chip(eqX,y,`${one} − ${row.sum} = ${p.solution[row.remain]}`,COL.green);
+   });
+   return svgWrap(430,s,'pairwise subtract pairs');
+  }
   if(ann.mode==='addall'||ann.mode==='divide'){
    const shapes=ann.mode==='addall'?['square','square','circle','circle','triangle','triangle']:['square','circle','triangle'];
    const total=ann.mode==='addall'?p.ct+p.ts+p.sc:(p.ct+p.ts+p.sc)/2;
    const gap=680/(shapes.length+1);let s='';
-   shapes.forEach((k,i)=>{s+=shapeSVG(k,gap*(i+1),110,42,vals[k]??'',false)});
+   shapes.forEach((k,i)=>{s+=shapeSVG(k,X(gap*(i+1)),110,42,vals[k]??'',false)});
    s+=txt(340,205,'= '+total,COL.gold,34);
    return svgWrap(250,s,'pairwise total');
   }
@@ -437,14 +472,14 @@ function boardHTML(p,vals,hi,ann,play){
   rows.forEach(([a,b,sum],r)=>{
    const y=76+r*118;
    [a,b].forEach((k,i)=>{
-    const x=i===0?215:365;
+    const x=X(i===0?215:365);
     const first=play&&!seen[k];seen[k]=true;
     s+=shapeSVG(k,x,y,44,'',hi.includes(k),first?k:null,play&&!first?k:null);
     if(!play&&vals[k])s+=txt(x,y+9,vals[k],k==='circle'?COL.cy:k==='square'?COL.gold:COL.pink,24);
    });
-   s+=txt(290,y+11,'+',COL.txt,32)+txt(445,y+11,'=',COL.txt,32)+txt(515,y+12,sum,COL.gold,34);
+   s+=txt(X(290),y+11,'+',COL.txt,32)+txt(X(445),y+11,'=',COL.txt,32)+txt(X(515),y+12,sum,COL.gold,34);
   });
-  if(ann.count){[['square','□'],['circle','○'],['triangle','△']].forEach(([k,g],i)=>{s+=chip(612,76+i*118,g+' ×2',COL.gold)})}
+  if(ann.count){[['square','□'],['circle','○'],['triangle','△']].forEach(([k,g],i)=>{s+=chip(X(612),76+i*118,g+' ×2',COL.gold)})}
   return svgWrap(400,s,'pairwise');
  }
  return '';
@@ -465,7 +500,7 @@ function scaleSVG(p,vals,ann,play){
   const perRow=4,r=17;
   for(let i=0;i<balls;i++){
    const rowI=Math.floor(i/perRow),inRow=Math.min(perRow,balls-rowI*perRow),colI=i%perRow;
-   const bx=cx-(inRow-1)*20+colI*40;
+   const bx=cx+(lang==='ar'?1:-1)*((inRow-1)*20-colI*40);
    const by=dishY-14-rowI*36-(kg?58:0);
    const faded=fadeBalls&&i>=balls-fadeBalls;
    s+=`<g opacity="${faded?0.16:1}"><circle cx="${bx}" cy="${by}" r="${r}" fill="rgba(53,211,232,.12)" stroke="${COL.cy}" stroke-width="3.5"/></g>`;
@@ -473,11 +508,12 @@ function scaleSVG(p,vals,ann,play){
   }
   if(kg){
    if(splitKg){
-    s+=`<g opacity=".16"><rect x="${cx-78}" y="${dishY-52}" width="72" height="46" rx="9" fill="rgba(245,197,66,.10)" stroke="${COL.gold}" stroke-width="3"/></g>`;
-    s+=txt(cx-42,dishY-22,kgLabel(splitKg[0]),COL.gold,17);
-    s+=`<line x1="${cx-70}" y1="${dishY-46}" x2="${cx-14}" y2="${dishY-12}" stroke="${COL.red}" stroke-width="3"/>`;
-    s+=`<rect x="${cx+4}" y="${dishY-52}" width="74" height="46" rx="9" fill="rgba(245,197,66,.12)" stroke="${COL.gold}" stroke-width="3"/>`;
-    s+=txt(cx+41,dishY-22,kgLabel(splitKg[1]),COL.gold,17);
+    const fc=cx+(lang==='ar'?42:-42),rc=cx+(lang==='ar'?-41:41);
+    s+=`<g opacity=".16"><rect x="${fc-36}" y="${dishY-52}" width="72" height="46" rx="9" fill="rgba(245,197,66,.10)" stroke="${COL.gold}" stroke-width="3"/></g>`;
+    s+=txt(fc,dishY-22,kgLabel(splitKg[0]),COL.gold,17);
+    s+=`<line x1="${fc-28}" y1="${dishY-46}" x2="${fc+28}" y2="${dishY-12}" stroke="${COL.red}" stroke-width="3"/>`;
+    s+=`<rect x="${rc-37}" y="${dishY-52}" width="74" height="46" rx="9" fill="rgba(245,197,66,.12)" stroke="${COL.gold}" stroke-width="3"/>`;
+    s+=txt(rc,dishY-22,kgLabel(splitKg[1]),COL.gold,17);
    }else{
     s+=`<g opacity="${fadeKg?0.16:1}"><rect x="${cx-46}" y="${dishY-52}" width="92" height="46" rx="9" fill="rgba(245,197,66,.12)" stroke="${COL.gold}" stroke-width="3"/></g>`;
     s+=txt(cx,dishY-22,kgLabel(kg),COL.gold,19);
@@ -494,11 +530,11 @@ function scaleSVG(p,vals,ann,play){
  s+=`<line x1="248" y1="330" x2="432" y2="330" stroke="${COL.line}" stroke-width="8" stroke-linecap="round"/>`;
  s+=`<circle cx="340" cy="92" r="11" fill="${COL.gold}"/>`;
  if(mode==='fade'){
-  s+=pan(150,leftBalls,leftKg,p.common,true);
-  s+=pan(530,rightBalls,rightKg,p.common,false,[leftKg,diff]);
+  s+=pan(X(150),leftBalls,leftKg,p.common,true);
+  s+=pan(X(530),rightBalls,rightKg,p.common,false,[leftKg,diff]);
  }else{
-  s+=pan(150,leftBalls,leftKg,0,false);
-  s+=pan(530,rightBalls,rightKg,0,false);
+  s+=pan(X(150),leftBalls,leftKg,0,false);
+  s+=pan(X(530),rightBalls,rightKg,0,false);
  }
  if(mode==='one'||mode==='verify'){/* ball values drawn in badge below */}
  if(play){
@@ -639,8 +675,9 @@ function present(p){
    {t:L('نعدّ كل شكل','Count each shape'),b:L('كل شكل ظهر مرتين في المجاميع الثلاثة.','Each shape appears twice in the three sums.'),vals:{},hi:[],ann:{count:true},badge:L('مربعان ودائرتان ومثلثان','Two squares, two circles, two triangles')},
    {t:L('ماذا جمعنا بالضبط','What exactly did we add'),b:L(`مربعان ودائرتان ومثلثان يساوي ${all}.` ,`Two squares, two circles and two triangles equal ${all}.`),vals:{},hi:[],ann:{mode:'addall'},badge:M('2□ + 2○ + 2△ = '+all)},
    {t:L('نقسم على اثنين','Divide by two'),b:L('وبما أن كل شكل تكرر في الحساب مرتين، نقسم على اثنين فيبقى مربع واحد ودائرة واحدة ومثلث واحد.','Each shape was counted twice, so divide by two: one square, one circle and one triangle remain.'),vals:{},hi:[],ann:{mode:'divide'},badge:M('□ + ○ + △ = '+one)},
-   {t:L('نطرح كل مجموع من الكل','Subtract each pair from the whole'),b:L('الباقي هو الشكل غير الموجود في ذلك المجموع.','What remains is the shape missing from that pair.'),vals:{...S},hi:[],badge:M(`${one} − ${p.ts} = ${S.circle}`)+(lang==='ar'?' ، ':' · ')+M(`${one} − ${p.ct} = ${S.square}`)+(lang==='ar'?' ، ':' · ')+M(`${one} − ${p.sc} = ${S.triangle}`)},
-   {t:L('قيم الأشكال','The shape values'),b:L('ونتحقق من كل زوج.','And we check every pair.'),vals:{...S},hi:[],ann:{mode:'divide'},badge:M(`${S.square} + ${S.triangle} = ${p.ts}`)+(lang==='ar'?' ، ':' · ')+M(`${S.triangle} + ${S.circle} = ${p.ct}`)+(lang==='ar'?' ، ':' · ')+M(`${S.circle} + ${S.square} = ${p.sc}`)},
+   {t:L('نطرح كل زوج من الكل','Subtract each pair from the whole'),b:L('نشيل من الأشكال الثلاثة الزوج المعروف مجموعه، فيبقى الشكل الثالث وحده، وقيمته هي الكل ناقص مجموع الزوج.','Remove the known pair from the three shapes; the third shape remains alone, and its value is the whole minus that pair sum.'),vals:{},hi:[],ann:{mode:'subtract'},badge:''},
+   {t:L('نتحقق من كل زوج','Check every pair'),b:L('نعوّض القيم اللي طلعت في كل زوج، ونتأكد أن المجموع يطابق المعلوم.','Put the values we found into each pair and check the sum matches the given one.'),vals:{...S},hi:[],badge:M('□ = '+S.square)+(lang==='ar'?' ، ':' · ')+M('○ = '+S.circle)+(lang==='ar'?' ، ':' · ')+M('△ = '+S.triangle)},
+   {t:L('القيم النهائية','The final values'),b:L('هذه قيم الأشكال الثلاثة، وكل زوج منها يطابق مجموعه المعلوم.','These are the three shape values, and every pair matches its given sum.'),vals:{...S},hi:[],ann:{mode:'divide'},badge:M(`${S.square} + ${S.triangle} = ${p.ts}`)+(lang==='ar'?' ، ':' · ')+M(`${S.triangle} + ${S.circle} = ${p.ct}`)+(lang==='ar'?' ، ':' · ')+M(`${S.circle} + ${S.square} = ${p.sc}`)},
   ]};
 }
 
