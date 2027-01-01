@@ -45,6 +45,8 @@ button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outl
 .game-head h2{margin:0;font-size:32px}.game-head p{margin:6px 0 0;color:var(--mut);line-height:1.7}
 .levels{display:flex;gap:8px}.levels button{background:#101838;color:var(--mut);border:1px solid #33427c;border-radius:999px;padding:8px 16px;font-weight:700}
 .levels button.on{background:var(--gold);color:#111631;border-color:var(--gold)}
+.levels button.locked{opacity:.45;cursor:not-allowed}
+.lock-note{width:100%;text-align:end;color:var(--mut);font-size:13px;margin-top:2px}
 .board-panel{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:28px 20px}
 .prompt{text-align:center;font-size:19px;line-height:1.8;margin:0 0 22px}
 .board{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 2px}
@@ -97,28 +99,57 @@ footer{margin-top:44px;color:var(--mut);text-align:center;font-size:14px;line-he
 function mulberry32(seed){let a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function ri(rng,min,max){return min+Math.floor(rng()*(max-min+1))}
 const GENERATORS={
- chain(level,rng){const hi=[6,10,15][level-1];const cells=Array.from({length:5},()=>ri(rng,1,hi));
-  return{type:'chain',cells,pairs:[0,1,2,3].map(i=>cells[i]+cells[i+1]),ends:cells[0]+cells[4],
+ chain(level,rng){
+  if(level===2){const cells=Array.from({length:5},()=>ri(rng,1,9));
+   return{type:'chain',level,n:5,cells,pairs:[0,1,2,3].map(i=>cells[i]+cells[i+1]),gold:cells[0]+cells[1]+cells[2],
+    solution:Object.fromEntries(cells.map((v,i)=>['c'+i,v]))}}
+  const n=level===3?7:5,hi=level===3?9:6;
+  const cells=Array.from({length:n},()=>ri(rng,1,hi));
+  return{type:'chain',level,n,cells,pairs:Array.from({length:n-1},(_,i)=>cells[i]+cells[i+1]),ends:cells[0]+cells[n-1],
    solution:Object.fromEntries(cells.map((v,i)=>['c'+i,v]))}},
- network(level,rng){const s=ri(rng,3,[9,14,22][level-1]);const circle=3*s,total=5*s,triangle=4*s;
-  return{type:'network',square:s,circle,total,triangle,solution:{square:s,circle,triangle}}},
- tree(level,rng){const hi=[7,11,16][level-1];const f=ri(rng,1,hi),g=ri(rng,1,hi),e=ri(rng,1,hi),d=ri(rng,1,hi);
+ network(level,rng){const k=level===2?4:3,triSq=level===3?2:1;
+  const s=ri(rng,3,level===1?9:11);const circle=k*s,total=(k+2)*s,triangle=circle+triSq*s;
+  return{type:'network',level,k,triSq,square:s,circle,total,triangle,solution:{square:s,circle,triangle}}},
+ tree(level,rng){
+  if(level===1){const f=ri(rng,1,9),g=ri(rng,1,9),e=ri(rng,1,9),h=ri(rng,1,9);
+   const a=f+g,b=e+h,root=a+b;
+   return{type:'tree',level,f,g,e,h,a,b,root,solution:{a,b}}}
+  const hi=level===3?9:11;
+  let f=ri(rng,1,hi),g=ri(rng,1,hi);const e=ri(rng,1,hi),d=ri(rng,1,hi);
+  let f1=null,f2=null;
+  if(level===3){f1=ri(rng,1,7);f2=ri(rng,1,7);f=f1+f2}
   const c=f+g,a=c+d,b=d+e,root=a+b;
-  return{type:'tree',f,g,e,d,c,a,b,root,solution:{c,d,a,b}}},
- row8(level,rng){const hi=[6,9,14][level-1];const a=ri(rng,1,hi),b=ri(rng,1,hi),c=ri(rng,1,hi);
-  const seq=[a,b,c,a,b,c,a,b];
-  return{type:'row8',a,b,c,total:a+b+c,seq,solution:Object.fromEntries(seq.slice(1,7).map((v,i)=>['x'+(i+1),v]))}},
- consecutive(level,rng){const n=level===1?4:6;const start=ri(rng,2,[9,15,25][level-1]);
-  const seq=Array.from({length:n},(_,i)=>start+i);const total=seq.reduce((x,y)=>x+y,0);
-  return{type:'consecutive',n,start,seq,total,solution:Object.fromEntries(seq.map((v,i)=>['n'+i,v]))}},
- unknown(level,rng){const d=[2,4,5][level-1]===2&&level===1?4:[2,4,5][level-1];const m=ri(rng,2,4);
-  const part=ri(rng,3,[8,12,18][level-1]);const x=d*part;const total=part+m*x;
-  return{type:'unknown',d,m,part,x,total,solution:{x}}},
- scale(level,rng){const w=ri(rng,2,[6,9,14][level-1]);const common=ri(rng,1,3);const extra=ri(rng,2,4);
-  const leftKg=ri(rng,1,9);const rightKg=leftKg+extra*w;
-  return{type:'scale',w,common,extra,leftBalls:common+extra,rightBalls:common,leftKg,rightKg,solution:{w}}},
- pairwise(level,rng){const hi=[9,14,22][level-1];const circle=ri(rng,2,hi),triangle=ri(rng,2,hi),square=ri(rng,2,hi);
-  return{type:'pairwise',circle,triangle,square,ct:circle+triangle,ts:triangle+square,sc:square+circle,
+  return{type:'tree',level,f,g,e,d,c,a,b,root,f1,f2,solution:level===3?{f,c,d,a,b}:{c,d,a,b}}},
+ row8(level,rng){const n=level===3?10:8,hi=level===1?6:9;
+  const a=ri(rng,1,hi),b=ri(rng,1,hi),c=ri(rng,1,hi);
+  const seq=Array.from({length:n},(_,i)=>[a,b,c][i%3]);
+  const given=level===1?[0,7]:level===2?[0,2]:[0,2,9];
+  const solution={};seq.forEach((v,i)=>{if(!given.includes(i))solution['x'+i]=v});
+  return{type:'row8',level,n,a,b,c,total:a+b+c,seq,given,solution}},
+ consecutive(level,rng){const n=level===1?4:6,step=level===3?2:1;
+  let start=ri(rng,2,level===1?9:15);if(level===3&&rng()<0.5&&start%2===0)start++;
+  const seq=Array.from({length:n},(_,i)=>start+i*step);const total=seq.reduce((x,y)=>x+y,0);
+  return{type:'consecutive',level,n,step,start,seq,total,solution:Object.fromEntries(seq.map((v,i)=>['n'+i,v]))}},
+ unknown(level,rng){const d=4,q=level===3?3:1,m=level===2?4:2;
+  const part=ri(rng,3,level===1?8:11);const x=d*part;const total=q*part+m*x;
+  return{type:'unknown',level,d,q,m,part,x,total,solution:{x}}},
+ scale(level,rng){const w=ri(rng,2,level===1?6:9);
+  const common=level===2?ri(rng,2,4):ri(rng,1,3),extra=level===2?ri(rng,3,4):ri(rng,2,3);
+  const leftKg=level===2?ri(rng,4,12):ri(rng,1,9);const rightKg=leftKg+extra*w;
+  const askBalls=3,askKg=ri(rng,2,9),combo=askBalls*w+askKg;
+  return{type:'scale',level,w,common,extra,leftBalls:common+extra,rightBalls:common,leftKg,rightKg,askBalls,askKg,combo,
+   solution:level===3?{w,combo}:{w}}},
+ pairwise(level,rng){
+  if(level===2){let circle,triangle,square;
+   do{circle=ri(rng,3,14);triangle=ri(rng,3,14);square=ri(rng,3,14)}while(circle===square);
+   return{type:'pairwise',level,circle,triangle,square,ct:circle+triangle,ts:triangle+square,diff:circle-triangle,
+    solution:{circle,triangle,square}}}
+  const hi=level===3?11:9;
+  const circle=ri(rng,2,hi),triangle=ri(rng,2,hi),square=ri(rng,2,hi);
+  if(level===3)return{type:'pairwise',level,circle,triangle,square,
+   eqs:[square+2*circle+triangle,triangle+2*square+circle,circle+2*triangle+square],
+   solution:{circle,triangle,square}};
+  return{type:'pairwise',level,circle,triangle,square,ct:circle+triangle,ts:triangle+square,sc:square+circle,
    solution:{circle,triangle,square}}}
 };
 const TYPE_ORDER=['chain','network','tree','row8','consecutive','unknown','scale','pairwise'];
@@ -132,7 +163,7 @@ const UI={
  tagline:()=>L('ألغاز بصرية تُحل بالفهم لا بالحفظ','Visual puzzles solved by understanding, not memorising'),
  dailyReady:()=>L('لغز اليوم جاهز','Daily puzzle ready'),
  heroTitle:()=>L('شوف العلاقة،<br>ينفتح اللغز.','See the relation,<br>the puzzle opens.'),
- heroBody:()=>L('ثمانية أنواع فريدة في هذه النسخة، وكل نوع يعلّمك طريقة تفكير: تجميع، إلغاء، استبدال، ونقطة مفتاح. ألغاز جديدة تُولَّد بلا نهاية، وحلّها وحيد دائمًا.','Eight unique types in this edition, each teaching a way of thinking: grouping, cancelling, substitution and the key point. Endless generated puzzles, always with a unique solution.'),
+ heroBody:()=>L('ثمانية أنواع فريدة في هذه النسخة، وكل نوع يعلّمك طريقة تفكير: تجميع، إلغاء، استبدال، ونقطة مفتاح. ألغاز تتولد بلا توقف، وحلّها وحيد دائمًا.','Eight unique types in this edition, each teaching a way of thinking: grouping, cancelling, substitution and the key point. Puzzles generated without stopping, always with a unique solution.'),
  solved:()=>L('لغز محلول','puzzles solved'), stars:()=>L('نجمة','stars'), typesDone:()=>L('نوع بدأته','types started'),
  dailyTitle:()=>L('لغز اليوم','Daily puzzle'),
  dailyBody:()=>L('نفس اللغز لكل اللاعبين اليوم. حلّه واجمع نجمتك اليومية.','The same puzzle for everyone today. Solve it and collect your daily star.'),
@@ -148,7 +179,8 @@ const UI={
  play:()=>L('تشغيل','Play'), pause:()=>L('إيقاف','Pause'),
  sceneOf:(i,n)=>L(`المشهد ${i} من ${n}`,`Scene ${i} of ${n}`),
  footer:()=>L('مختبر العلاقات — تُحفظ نجومك وتقدمك على جهازك فقط.','Relations Lab — your stars and progress are saved only on your device.'),
- endless:()=>L('ألغاز لا نهائية','Endless puzzles'),
+ endless:()=>L('ألغاز تتولد بلا توقف','Puzzles generated without stopping'),
+ locked:(need,from)=>L(`حل ${need} ألغاز من المستوى ${from===1?'الأول':'الثاني'} لفتح هذا المستوى`,`Solve ${need} level ${from} puzzles to unlock this level`),
 };
 const TYPES={
  chain:{icon:'◯',color:'#35d3e8',name:()=>L('سلسلة المجاميع','Pair-sum chain'),
@@ -171,7 +203,13 @@ const TYPES={
 
 /* ---------- state ---------- */
 let progress=JSON.parse(localStorage.getItem('rl-progress')||'{"solved":0,"stars":0,"byType":{},"daily":{}}');
+progress.byType=progress.byType||{};progress.daily=progress.daily||{};
+Object.values(progress.byType).forEach(rec=>{
+ if(!Array.isArray(rec.levels))rec.levels=[Math.min(3,rec.solved||0),0,0];
+});
 function saveProgress(){localStorage.setItem('rl-progress',JSON.stringify(progress))}
+function levelSolved(type,level){const rec=progress.byType[type];return rec&&rec.levels?rec.levels[level-1]||0:0}
+function levelUnlocked(type,level){return level===1||levelSolved(type,level-1)>=3}
 let view='home', curType=null, curLevel=1, puzzle=null, inputs={}, hintLevel=0, mistakes=0, solvedFlag=false, counted=false, isDaily=false;
 let sceneIdx=0, sceneTimer=null, showExplain=false;
 
@@ -188,7 +226,7 @@ function startPuzzle(type,level,daily){
 function startDaily(){
  const key=todayKey();let seed=0;for(const ch of key)seed=seed*31+ch.charCodeAt(0);
  const type=TYPE_ORDER[Math.abs(seed)%TYPE_ORDER.length];
- startPuzzle(type,2,true);
+ startPuzzle(type,1,true);
 }
 
 /* ---------- board builders (SVG, drawn precisely) ---------- */
@@ -203,7 +241,7 @@ function chip(x,y,label,color){
 function arcSVG(x1,x2,y,label,color){
  const mid=(x1+x2)/2;
  return `<path d="M ${x1} ${y} Q ${mid} ${y-52} ${x2} ${y}" fill="none" stroke="${color}" stroke-width="3"/>`+
-  `<circle cx="${x1}" cy="${y}" r="4" fill="${color}"/><circle cx="${x2}" cy="${y}" r="4" fill="${color}"/>`+chip(mid,y-38,label,color);
+  `<circle cx="${x1}" cy="${y}" r="4" fill="${color}"/><circle cx="${x2}" cy="${y}" r="4" fill="${color}"/>`+(label?chip(mid,y-38,label,color):'');
 }
 function bracketSVG(xa,xb,y,label,color,above,ticks,downTicks){
  const x1=Math.min(xa,xb),x2=Math.max(xa,xb),mid=(x1+x2)/2,dir=above?-1:1,tickDir=above?1:-1;
@@ -221,8 +259,8 @@ function inputCls(id){
  return checkedOnce?'bad':'';
 }
 /* Row of cells in logical order; in Arabic logical cell 1 sits at the right. */
-function cellRow(n,vals,hi,givenIdx,inputIds,yTop){
- const W=680,gap=n>=8?10:14,cw=n>=8?68:(n===6?80:88),ch=88;
+function cellRow(n,vals,hi,givenIdx,inputIds,yTop,goldIdx){
+ const W=680,gap=n>=10?8:n>=8?10:14,cw=n>=10?56:n===8?68:n===7?76:n===6?80:88,ch=88;
  const total=n*cw+(n-1)*gap,x0=(W-total)/2;
  const centers=Array.from({length:n},(_,i)=>{
   const pos=lang==='ar'?n-1-i:i;
@@ -230,9 +268,10 @@ function cellRow(n,vals,hi,givenIdx,inputIds,yTop){
  });
  let s='';
  centers.forEach((cx,i)=>{
-  const isHi=hi&&hi.includes(i),given=givenIdx&&givenIdx.includes(i);
-  const stroke=isHi?COL.pink:(given?'#5b6ca8':COL.gold);
-  s+=`<rect x="${cx-cw/2}" y="${yTop}" width="${cw}" height="${ch}" rx="16" fill="${isHi?'rgba(244,114,182,.10)':COL.panel}" stroke="${stroke}" stroke-width="${isHi?4:3}"/>`;
+  const isHi=hi&&hi.includes(i),given=givenIdx&&givenIdx.includes(i),isGold=goldIdx&&goldIdx.includes(i);
+  const stroke=isHi?COL.pink:isGold?COL.gold:(given?'#5b6ca8':COL.gold);
+  s+=`<rect x="${cx-cw/2}" y="${yTop}" width="${cw}" height="${ch}" rx="16" fill="${isHi?'rgba(244,114,182,.10)':isGold?'rgba(245,197,66,.16)':COL.panel}" stroke="${stroke}" stroke-width="${isHi||isGold?4:3}"/>`;
+  if(isGold)s+=`<circle cx="${cx}" cy="${yTop+14}" r="6" fill="${COL.gold}"/>`;
   const id=inputIds&&inputIds[i];
   if(id)s+=inputFO(cx-cw/2+4,yTop+8,cw-8,ch-16,id,inputs[id],inputCls(id),30);
   else if(vals[i]!==''&&vals[i]!=null)s+=txt(cx,yTop+ch/2+11,vals[i],isHi?COL.pink:COL.txt,32);
@@ -244,7 +283,7 @@ function annSVG(row,ann){
  let s='';
  (ann.cross||[]).forEach(i=>{const cx=row.centers[i];s+=`<line x1="${cx-row.cw/2+8}" y1="${row.top+8}" x2="${cx+row.cw/2-8}" y2="${row.bottom-8}" stroke="${COL.red}" stroke-width="4"/><line x1="${cx+row.cw/2-8}" y1="${row.top+8}" x2="${cx-row.cw/2+8}" y2="${row.bottom-8}" stroke="${COL.red}" stroke-width="4"/>`});
  (ann.dots||[]).forEach(i=>{s+=`<circle cx="${row.centers[i]}" cy="${row.top+14}" r="6" fill="${COL.gold}"/>`});
- (ann.arcs||[]).forEach(a=>{s+=arcSVG(row.centers[a.from],row.centers[a.to],row.top-6,a.label,a.color||COL.cy)});
+ (ann.arcs||[]).forEach(a=>{const mid=(row.centers[a.from]+row.centers[a.to])/2;s+=arcSVG(row.centers[a.from],row.centers[a.to],row.top-6,'',a.color||COL.cy);s+=chip(mid,row.top-44-(a.dy||0),a.label,a.color||COL.cy)});
  (ann.brackets||[]).forEach(b=>{
   const above=b.pos==='above';
   const y=above?row.top-(b.yOff||34):row.bottom+(b.yOff||34);
@@ -290,22 +329,24 @@ function boardHTML(p,vals,hi,ann,play){
   return svgWrap(play?228:224,s,'consecutive circles');
  }
  if(p.type==='chain'||p.type==='row8'){
-  const n=p.type==='chain'?5:p.type==='row8'?8:p.n;
+  const n=p.n;
   let cellVals,given=[],inputIds=null;
-  if(p.type==='chain'){cellVals=[0,1,2,3,4].map(i=>vals['c'+i]??'');if(play)inputIds=[0,1,2,3,4].map(i=>'c'+i)}
-  if(p.type==='row8'){cellVals=p.seq.map((v,i)=>i===0||i===7?v:(vals['x'+i]??''));given=[0,7];
-   if(play)inputIds=p.seq.map((v,i)=>i===0||i===7?null:'x'+i)}
-  if(p.type==='consecutive'){cellVals=p.seq.map((v,i)=>vals['n'+i]??'');if(play)inputIds=p.seq.map((v,i)=>'n'+i)}
+  if(p.type==='chain'){cellVals=p.cells.map((v,i)=>vals['c'+i]??'');if(play)inputIds=p.cells.map((v,i)=>'c'+i)}
+  if(p.type==='row8'){given=p.given;cellVals=p.seq.map((v,i)=>given.includes(i)?v:(vals['x'+i]??''));
+   if(play)inputIds=p.seq.map((v,i)=>given.includes(i)?null:'x'+i)}
   const yTop=play&&p.type==='chain'?164:(ann.brackets&&ann.brackets.some(b=>b.pos==='above')||ann.badgeAbove?128:104);
-  const row=cellRow(n,cellVals,hi,given,inputIds,yTop);
+  const goldIdx=(p.type==='chain'&&p.level===2)?[0,1,2]:null;
+  const row=cellRow(n,cellVals,hi,given,inputIds,yTop,goldIdx);
   let s='';
   if(p.type==='chain'){
    p.pairs.forEach((v,i)=>{s+=arcSVG(row.centers[i],row.centers[i+1],row.top-6,v,(ann.arcHi||[]).includes(i)?COL.gold:COL.cy)});
    if(ann.chipTop)s+=chip(340,30,ann.chipTop,COL.gold);
-   if(play){
-    s+=annSVG(row,{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'above',yOff:92,downTicks:true}]});
+   if(p.level===2){
+    if(play||ann.gold)s+=annSVG(row,{brackets:[{from:0,to:2,ticks:[0,1,2],label:(lang==='ar'?'مجموع الخانات الذهبية ':'Gold cells sum ')+p.gold,color:COL.gold,pos:play?'above':'below',yOff:play?92:34,downTicks:play}]});
+   }else if(play){
+    s+=annSVG(row,{dots:[0,n-1],brackets:[{from:0,to:n-1,ticks:[0,n-1],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'above',yOff:92,downTicks:true}]});
    }else if(ann.ends){
-    s+=annSVG(row,{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'below'}]});
+    s+=annSVG(row,{dots:[0,n-1],brackets:[{from:0,to:n-1,ticks:[0,n-1],label:(lang==='ar'?'مجموع الطرفين ':'Ends sum ')+p.ends,color:COL.gold,pos:'below'}]});
    }
   }
   if(p.type==='row8'&&play){
@@ -313,7 +354,7 @@ function boardHTML(p,vals,hi,ann,play){
   }
   s=row.svg+s+annSVG(row,ann);
   const belowOff=Math.max(0,...(ann.brackets||[]).filter(b=>b.pos==='below').map(b=>b.yOff||34));
-  const h=row.bottom+(belowOff?belowOff+70:36);
+  const h=row.bottom+(belowOff?belowOff+70:(p.type==='chain'&&!play?112:36));
   return svgWrap(h,s,p.type);
  }
  if(p.type==='unknown'){
@@ -323,9 +364,10 @@ function boardHTML(p,vals,hi,ann,play){
      return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${COL.txt}" stroke-width="3"/><path d="M ${cx} ${cy} L ${cx} ${cy-r} A ${r} ${r} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${fill}"/>`};
    let s='';
    if(ann.mode==='problem'){
-    const r=p.m>=4?42:52,step=2*r+16,groupW=2*r+44+p.m*step-16,x0=340-groupW/2+r;
-    s+=quarter((x0),130,r,COL.gold)+txt((x0+r+22),142,'+',COL.txt,36);
-    for(let i=0;i<p.m;i++)s+=shapeSVG('circle',(x0+2*r+44+r+i*step),130,r,'',true);
+    const r=p.m>=4?40:48,step=2*r+14,groupW=p.q*step+44+p.m*step-14,x0=340-groupW/2+r;
+    for(let i=0;i<p.q;i++)s+=quarter(x0+i*step,130,r,COL.gold);
+    s+=txt(x0+p.q*step-14,142,'+',COL.txt,36);
+    for(let i=0;i<p.m;i++)s+=shapeSVG('circle',x0+p.q*step+30+r+i*step,130,r,'',true);
     s+=txt(340,262,'= '+p.total,COL.gold,38);
     return svgWrap(310,s,'problem');
    }
@@ -337,9 +379,9 @@ function boardHTML(p,vals,hi,ann,play){
     return svgWrap(300,s,'wholes to parts');
    }
    if(ann.mode==='gather'){
-    const parts=p.m*p.d+1,per=7;
+    const parts=p.m*p.d+p.q,per=7;
     for(let i=0;i<parts;i++){const cx=(110+(i%per)*78),cy=100+Math.floor(i/per)*104;
-     s+=quarter(cx,cy,32,i===parts-1?COL.gold:COL.cy);}
+     s+=quarter(cx,cy,32,i>=parts-p.q?COL.gold:COL.cy);}
     s+=txt(340,100+Math.ceil(parts/per)*104+16,`${parts} × ? = ${p.total}`,COL.gold,27);
     return svgWrap(150+Math.ceil(parts/per)*104,s,'gather parts');
    }
@@ -351,15 +393,15 @@ function boardHTML(p,vals,hi,ann,play){
    /* whole */
    s+=shapeSVG('circle',340,120,58,p.solution.x,true);
    s+=txt(340,240,`${p.d} × ${p.part} = ${p.solution.x}`,COL.pink,28);
-   s+=txt(340,300,`${p.solution.x} ÷ ${p.d} + ${p.solution.x} × ${p.m} = ${p.total}`,COL.green,27);
+   s+=txt(340,300,p.q>1?`${p.q} × (${p.solution.x} ÷ ${p.d}) + ${p.solution.x} × ${p.m} = ${p.total}`:`${p.solution.x} ÷ ${p.d} + ${p.solution.x} × ${p.m} = ${p.total}`,COL.green,27);
    return svgWrap(348,s,'whole circle');
   }
-  let s=shapeSVG('circle',(150),110,52,'',hi.includes('x'),play?'x':null);
-  if(!play&&vals.x)s+=txt((150),119,vals.x,COL.cy,28);
-  s+=txt((232),122,'÷ '+p.d,COL.txt,34);
-  s+=shapeSVG('circle',(330),110,52,'',hi.includes('x'),null,play?'x':null);
-  if(!play&&vals.x)s+=txt((330),119,vals.x,COL.cy,28);
-  s+=txt((415),122,'× '+p.m,COL.txt,34)+txt((490),122,'=',COL.txt,34)+txt((560),122,p.total,COL.gold,38);
+  let s=shapeSVG('circle',125,110,52,'',hi.includes('x'),play?'x':null);
+  if(!play&&vals.x)s+=txt(125,119,vals.x,COL.cy,28);
+  s+=txt(228,122,(p.q>1?p.q+' × ':'')+'÷ '+p.d,COL.txt,27);
+  s+=shapeSVG('circle',335,110,52,'',hi.includes('x'),null,play?'x':null);
+  if(!play&&vals.x)s+=txt(335,119,vals.x,COL.cy,28);
+  s+=txt(428,122,'× '+p.m,COL.txt,30)+txt(500,122,'=',COL.txt,32)+txt(568,122,p.total,COL.gold,36);
   return svgWrap(220,s,'unknown');
  }
  if(p.type==='scale'){
@@ -374,35 +416,37 @@ function boardHTML(p,vals,hi,ann,play){
     s+=shapeSVG('square',(330),rowY,42,vals.square??'');
     s+=shapeSVG('circle',(445),rowY,42,vals.circle??'',true);
     s+=txt((272),162,'+',COL.txt,32)+txt((387),162,'+',COL.txt,32);
-    s+=txt(340,238,L('نشيل الدائرة ونحط مكانها ثلاثة مربعات','Remove the circle and put three squares in its place'),COL.pink,21);
-    s+=shapeSVG('circle',(150),340,40,'',true)+txt((225),352,'=',COL.txt,32);
-    [300,395,490].forEach(x=>{s+=shapeSVG('square',(x),340,40,'',true)});
+    s+=txt(340,238,L(`نشيل الدائرة ونحط مكانها ${p.k===3?'ثلاثة':'أربعة'} مربعات`,`Remove the circle and put ${p.k} squares in its place`),COL.pink,21);
+    s+=shapeSVG('circle',(110),340,40,'',true)+txt((175),352,'=',COL.txt,32);
+    Array.from({length:p.k},(_,i)=>255+i*95).forEach(x=>{s+=shapeSVG('square',x,340,40,'',true)});
     return svgWrap(430,s,'substitution');
    }
-   [110,220,330,440,550].forEach(x=>{s+=shapeSVG('square',x,rowY,42,vals.square??'',true)});
-   s+=bracketSVG(110,550,rowY+86,String(p.total),COL.gold,false,[110,220,330,440,550]);
+   const cnt=p.k+2,xs=Array.from({length:cnt},(_,i)=>340+(i-(cnt-1)/2)*104);
+   xs.forEach(x=>{s+=shapeSVG('square',x,rowY,42,vals.square??'',true)});
+   s+=bracketSVG(xs[0],xs[cnt-1],rowY+86,String(p.total),COL.gold,false,xs);
    return svgWrap(320,s,'five squares');
   }
   let s='';
-  const tri=[(150),78],ci1=[(92),232],sq1=[(228),232],tot=[(452),64],sq2=[340,232],sq3=[(452),232],ci2=[(564),232],ciB=[340,392],bsq=[[(228),232],[340,232],[(452),232]];
-  /* connectors stop at shape borders */
+  const sqXs=p.k===4?[185,295,405,515]:[228,340,452];
+  const tri=[150,78],ci1=[92,232],tot=[p.k===4?560:452,64],ci2=[p.k===4?610:564,232],ciB=[340,392];
+  const sqY=232;
   s+=lineTo(tri[0],tri[1],ci1[0],ci1[1],52,46);
-  s+=lineTo(tri[0],tri[1],sq1[0],sq1[1],52,46);
-  s+=lineTo(tot[0],tot[1],sq2[0],sq2[1],34,46);
-  s+=lineTo(tot[0],tot[1],sq3[0],sq3[1],34,46);
+  s+=lineTo(tri[0],tri[1],sqXs[0],sqY,52,46);
+  if(p.triSq===2)s+=lineTo(tri[0],tri[1],sqXs[1],sqY,52,46);
+  sqXs.slice(-2).forEach(x=>{s+=lineTo(tot[0],tot[1],x,sqY,34,46)});
   s+=lineTo(tot[0],tot[1],ci2[0],ci2[1],34,46);
-  bsq.forEach(([x,y])=>{s+=lineTo(x,y,ciB[0],ciB[1],46,44)});
+  sqXs.forEach(x=>{s+=lineTo(x,sqY,ciB[0],ciB[1],46,44)});
   s+=shapeSVG('triangle',tri[0],tri[1],44,'',false,play?'triangle':null);
   if(!play&&vals.triangle)s+=txt(tri[0],tri[1]+22,vals.triangle,COL.pink,24);
   s+=chip(tot[0],tot[1],String(p.total),COL.txt);
   s+=shapeSVG('circle',ci1[0],ci1[1],42,'',false,play?'circle':null);
   if(!play&&vals.circle)s+=txt(ci1[0],ci1[1]+9,vals.circle,COL.cy,24);
-  s+=shapeSVG('square',sq1[0],sq1[1],42,'',ann.focus==='lower',play?'square':null);
-  if(!play&&vals.square)s+=txt(sq1[0],sq1[1]+9,vals.square,COL.gold,24);
-  s+=shapeSVG('square',sq2[0],sq2[1],42,'',ann.focus==='total'||ann.focus==='lower',null,play?'square':null);
-  if(!play&&vals.square)s+=txt(sq2[0],sq2[1]+9,vals.square,COL.gold,24);
-  s+=shapeSVG('square',sq3[0],sq3[1],42,'',ann.focus==='total'||ann.focus==='lower',null,play?'square':null);
-  if(!play&&vals.square)s+=txt(sq3[0],sq3[1]+9,vals.square,COL.gold,24);
+  sqXs.forEach((x,i)=>{
+   const focusTotal=ann.focus==='total'&&i>=sqXs.length-2;
+   const focusLower=ann.focus==='lower';
+   s+=shapeSVG('square',x,sqY,42,'',focusTotal||focusLower,play&&i===0?'square':null,play&&i>0?'square':null);
+   if(!play&&vals.square)s+=txt(x,sqY+9,vals.square,COL.gold,24);
+  });
   s+=shapeSVG('circle',ci2[0],ci2[1],42,'',ann.focus==='total',null,play?'circle':null);
   if(!play&&vals.circle)s+=txt(ci2[0],ci2[1]+9,vals.circle,COL.cy,24);
   s+=shapeSVG('circle',ciB[0],ciB[1],40,'',ann.focus==='lower',null,play?'circle':null);
@@ -410,21 +454,71 @@ function boardHTML(p,vals,hi,ann,play){
   return svgWrap(492,s,'network');
  }
  if(p.type==='tree'){
-  const B={root:[340,56,p.root],a:[(215),166,vals.a??''],b:[(465),166,vals.b??''],c:[(130),282,vals.c??''],d:[340,282,vals.d??''],e:[(550),282,p.e],f:[(72),398,p.f],g:[(196),398,p.g]};
-  const E=[['root','a'],['root','b'],['a','c'],['a','d'],['b','d'],['b','e'],['c','f'],['c','g']];
+  let B,E,inputsList;
+  if(p.level===1){
+   B={root:[340,56,p.root],a:[205,176,vals.a??''],b:[475,176,vals.b??''],
+      f:[120,316,p.f],g:[290,316,p.g],e:[390,316,p.e],h:[560,316,p.h]};
+   E=[['root','a'],['root','b'],['a','f'],['a','g'],['b','e'],['b','h']];inputsList=['a','b'];
+  }else if(p.level===3){
+   B={root:[340,52,p.root],a:[215,152,vals.a??''],b:[465,152,vals.b??''],
+      c:[130,262,vals.c??''],d:[340,262,vals.d??''],e:[550,262,p.e],
+      f:[72,372,vals.f??''],g:[196,372,p.g],f1:[36,482,p.f1],f2:[118,482,p.f2]};
+   E=[['root','a'],['root','b'],['a','c'],['a','d'],['b','d'],['b','e'],['c','f'],['c','g'],['f','f1'],['f','f2']];
+   inputsList=['a','b','c','d','f'];
+  }else{
+   B={root:[340,56,p.root],a:[215,166,vals.a??''],b:[465,166,vals.b??''],
+      c:[130,282,vals.c??''],d:[340,282,vals.d??''],e:[550,282,p.e],f:[72,398,p.f],g:[196,398,p.g]};
+   E=[['root','a'],['root','b'],['a','c'],['a','d'],['b','d'],['b','e'],['c','f'],['c','g']];
+   inputsList=['a','b','c','d'];
+  }
   let s='';
-  E.forEach(([u,v])=>{s+=lineTo(B[u][0],B[u][1],B[v][0],B[v][1],40,40)});
+  E.forEach(([u,v])=>{s+=lineTo(B[u][0],B[u][1],B[v][0],B[v][1],38,38)});
   Object.entries(B).forEach(([k,[x,y,v]])=>{
-   const isHi=hi.includes(k),shared=k==='d';
-   s+=`<rect x="${x-46}" y="${y-34}" width="92" height="68" rx="13" fill="${shared?'rgba(245,197,66,.12)':COL.panel}" stroke="${isHi?COL.pink:COL.gold}" stroke-width="${isHi?5:3}"/>`;
+   const isHi=hi.includes(k),shared=k==='d'&&p.level>1;
+   const bw=p.level===3&&['f1','f2'].includes(k)?72:92;
+   s+=`<rect x="${x-bw/2}" y="${y-34}" width="${bw}" height="68" rx="13" fill="${shared?'rgba(245,197,66,.12)':COL.panel}" stroke="${isHi?COL.pink:COL.gold}" stroke-width="${isHi?5:3}"/>`;
    if(shared)s+=`<circle cx="${x+34}" cy="${y-22}" r="6" fill="${COL.gold}"/>`;
-   if(play&&['a','b','c','d'].includes(k))s+=inputFO(x-40,y-24,80,48,k,inputs[k],inputCls(k),28);
+   if(play&&inputsList.includes(k))s+=inputFO(x-40,y-24,80,48,k,inputs[k],inputCls(k),28);
    else if(v!==''&&v!=null)s+=txt(x,y+10,v,isHi?COL.pink:COL.txt,28);
   });
-  if(ann.badge)s+=chip(340,478,ann.badge,COL.pink);
-  return svgWrap(ann.badge?512:452,s,'sum tree');
+  const baseH=p.level===1?382:p.level===3?540:452;
+  if(ann.badge)s+=chip(340,baseH+26,ann.badge,COL.pink);
+  return svgWrap(ann.badge?baseH+60:baseH,s,'sum tree');
  }
  if(p.type==='pairwise'){
+  if(ann.mode==='mixedCount'||ann.mode==='mixedDivide'){
+   const all=p.eqs[0]+p.eqs[1]+p.eqs[2],one=all/4;
+   let s='';
+   if(ann.mode==='mixedCount'){
+    [['square','□'],['circle','○'],['triangle','△']].forEach(([k,g],i)=>{
+     const y=86+i*104;
+     for(let j=0;j<4;j++)s+=shapeSVG(k,150+j*104,y,38,'',false);
+     s+=chip(600,y,g+' ×4',COL.gold);
+    });
+    s+=txt(340,402,'= '+all,COL.gold,32);
+    return svgWrap(448,s,'mixed count');
+   }
+   ['square','circle','triangle'].forEach((k,i)=>{s+=shapeSVG(k,190+i*150,110,44,vals[k]??'',false)});
+   s+=txt(340,208,'= '+one,COL.gold,34);
+   return svgWrap(252,s,'mixed divide');
+  }
+  if(ann.mode==='mixedSubtract'){
+   const all=p.eqs[0]+p.eqs[1]+p.eqs[2],one=all/4;
+   const rows=[{shapes:['square','circle','circle','triangle'],rep:'circle',eq:p.eqs[0]},
+               {shapes:['triangle','square','square','circle'],rep:'square',eq:p.eqs[1]},
+               {shapes:['circle','triangle','triangle','square'],rep:'triangle',eq:p.eqs[2]}];
+   let s='';
+   rows.forEach((row,r)=>{
+    const y=76+r*112;
+    row.shapes.forEach((k,i)=>{
+     const x=120+i*104;
+     if(k===row.rep)s+=`<circle cx="${x}" cy="${y}" r="50" fill="none" stroke="${COL.green}" stroke-width="3" stroke-dasharray="7 6"/>`;
+     s+=shapeSVG(k,x,y,38,k===row.rep&&i===row.shapes.indexOf(k)?p.solution[k]:'',false);
+    });
+    s+=chip(578,y,`${p.eqs[r]} − ${one} = ${p.solution[row.rep]}`,COL.green);
+   });
+   return svgWrap(404,s,'mixed subtract');
+  }
   if(ann.mode==='subtract'){
    const one=(p.ct+p.ts+p.sc)/2;
    const cols={square:150,circle:290,triangle:430};
@@ -466,9 +560,26 @@ function boardHTML(p,vals,hi,ann,play){
    s+=txt(340,205,'= '+total,COL.gold,34);
    return svgWrap(250,s,'pairwise total');
   }
-  const rows=[['circle','triangle',p.ct],['triangle','square',p.ts],['square','circle',p.sc]];
+  if(p.level===3){
+   const rows=[['square','circle','circle','triangle'],['triangle','square','square','circle'],['circle','triangle','triangle','square']];
+   const seen={};let s='';
+   rows.forEach((row,r)=>{
+    const y=76+r*118;
+    row.forEach((k,i)=>{
+     const x=110+i*104;
+     const first=play&&!seen[k];seen[k]=true;
+     s+=shapeSVG(k,x,y,40,'',hi.includes(k),first?k:null,play&&!first?k:null);
+     if(!play&&vals[k])s+=txt(x,y+9,vals[k],k==='circle'?COL.cy:k==='square'?COL.gold:COL.pink,22);
+     if(i<3)s+=txt(x+52,y+10,'+',COL.txt,26);
+    });
+    s+=txt(468,y+11,'=',COL.txt,30)+txt(532,y+12,p.eqs[r],COL.gold,32);
+   });
+   return svgWrap(400,s,'pairwise mixed');
+  }
+  const rows=p.level===2?[['circle','triangle',p.ct,'+'],['triangle','square',p.ts,'+'],['circle','triangle',p.diff,'−']]
+    :[['circle','triangle',p.ct,'+'],['triangle','square',p.ts,'+'],['square','circle',p.sc,'+']];
   const seen={};let s='';
-  rows.forEach(([a,b,sum],r)=>{
+  rows.forEach(([a,b,sum,op],r)=>{
    const y=76+r*118;
    [a,b].forEach((k,i)=>{
     const x=(i===0?215:365);
@@ -476,7 +587,7 @@ function boardHTML(p,vals,hi,ann,play){
     s+=shapeSVG(k,x,y,44,'',hi.includes(k),first?k:null,play&&!first?k:null);
     if(!play&&vals[k])s+=txt(x,y+9,vals[k],k==='circle'?COL.cy:k==='square'?COL.gold:COL.pink,24);
    });
-   s+=txt((290),y+11,'+',COL.txt,32)+txt((445),y+11,'=',COL.txt,32)+txt((515),y+12,sum,COL.gold,34);
+   s+=txt((290),y+11,op,COL.txt,32)+txt((445),y+11,'=',COL.txt,32)+txt((515),y+12,sum,COL.gold,34);
   });
   if(ann.count){[['square','□'],['circle','○'],['triangle','△']].forEach(([k,g],i)=>{s+=chip((612),76+i*118,g+' ×2',COL.gold)})}
   return svgWrap(400,s,'pairwise');
@@ -490,6 +601,15 @@ function scaleSVG(p,vals,ann,play){
  if(mode==='remain'||mode==='one'){leftBalls=p.extra;rightBalls=0;leftKg=0;rightKg=diff}
  if(mode==='one'){leftBalls=1;rightBalls=0;leftKg=0;rightKg=p.w}
  const kgLabel=kg=>lang==='ar'?kg+' كجم':kg+' kg';
+ if(mode==='combo'){
+  let s='';
+  for(let i=0;i<p.askBalls;i++)s+=`<circle cx="${220+i*90}" cy="150" r="38" fill="rgba(53,211,232,.12)" stroke="${COL.cy}" stroke-width="4"/>`;
+  s+=txt(452,162,'+',COL.txt,36);
+  s+=`<rect x="478" y="112" width="96" height="76" rx="12" fill="rgba(245,197,66,.12)" stroke="${COL.gold}" stroke-width="3"/>`;
+  s+=txt(526,160,kgLabel(p.askKg),COL.gold,21);
+  s+=txt(340,262,`${p.askBalls} × ${p.w} + ${p.askKg} = ${p.combo}`,COL.green,30);
+  return svgWrap(312,s,'scale combination');
+ }
  function pan(cx,balls,kg,fadeBalls,fadeKg,splitKg){
   const dishY=252;
   let s=`<line x1="${cx}" y1="92" x2="${cx-86}" y2="${dishY}" stroke="${COL.line}" stroke-width="3"/>`;
@@ -553,6 +673,41 @@ function setInput(id,v){
 /* ---------- puzzle presentation: fields, prompt, hints, scenes ---------- */
 function present(p){
  const S=p.solution;
+ if(p.type==='chain'&&p.level===2){
+  const inside=p.pairs[1],first=p.gold-inside;
+  return{fields:[0,1,2,3,4].map(i=>({id:'c'+i,label:L('الخانة '+(i+1),'Cell '+(i+1))})),
+   prompt:L('املأ الخانات الخمس بحيث يطابق مجموع كل زوج متجاور الرقم فوقه، ومجموع الخانات الذهبية الرقم الذهبي.','Fill the five cells so each adjacent pair matches the number above it, and the gold cells match the golden total.'),
+   hints:[L('انظر إلى الزوج اللي داخل الخانات الذهبية.','Look at the pair inside the gold cells.'),
+    L(`اطرحه من مجموع الذهبية ${p.gold} فيبقى أول خانة ذهبية.` ,`Subtract it from the gold total ${p.gold} to leave the first gold cell.`),
+    L('بعدها كل خانة هي مجموع زوجها ناقص جارتها المعلومة.','Then each cell is its pair sum minus its known neighbour.')],
+   scenes:[
+    {t:L('اللغز','The puzzle'),b:L('مجاميع الأزواج فوق الأقواس، ومجموع الخانات الذهبية الثلاث تحتها.','Pair sums sit on the arcs, and the three gold cells have their own total below.'),vals:{},hi:[],ann:{gold:true},badge:''},
+    {t:L('الزوج داخل الذهبية','The pair inside the gold'),b:L(`الزوج الثاني والثالث داخل الذهبية مجموعه ${inside}.` ,`The second and third cells are inside the gold, and their pair sum is ${inside}.`),vals:{},hi:[1,2],ann:{gold:true,arcHi:[1]},badge:M('□ + □ = '+inside)},
+    {t:L('نطرح الزوج من الذهبية','Subtract the pair from the gold'),b:L(`نطرح ${inside} من مجموع الذهبية ${p.gold}، فيبقى ${first} وهو الخانة الذهبية الأولى.` ,`Subtract ${inside} from the gold total ${p.gold}; ${first} remains, the first gold cell.`),vals:{c0:first},hi:[0],ann:{gold:true,badgeAbove:{idx:0,label:`${first}`}},badge:M(`${p.gold} − ${inside} = ${first}`)},
+    {t:L('نتسلسل','Cascade'),b:L('كل خانة بعدها هي مجموع زوجها ناقص جارتها المعلومة.','Each next cell is its pair sum minus its known neighbour.'),vals:{c0:S.c0,c1:S.c1,c2:S.c2,c3:S.c3},hi:[1,2,3],ann:{gold:true},badge:M(`${p.pairs[0]} − ${S.c0} = ${S.c1}`)+(lang==='ar'?' ، ':' · ')+M(`${p.pairs[1]} − ${S.c1} = ${S.c2}`)},
+    {t:L('نكمل ونتحقق','Complete and check'),b:L('الخانة الأخيرة من زوجها، ومجموع الذهبية يطابق الرقم الذهبي.','The last cell comes from its pair, and the gold cells match the golden total.'),vals:{...S},hi:[],ann:{gold:true},badge:M(`${S.c0} + ${S.c1} + ${S.c2} = ${p.gold}`)},
+   ]};
+ }
+ if(p.type==='chain'&&p.level===3){
+  const outer=p.pairs[0]+p.pairs[5],neigh=outer-p.ends;
+  const midPairs=p.pairs[1]+p.pairs[4],inner=midPairs-neigh;
+  const centrePairs=p.pairs[2]+p.pairs[3],dbl=centrePairs-inner,centre=S.c3;
+  return{fields:[0,1,2,3,4,5,6].map(i=>({id:'c'+i,label:L('الخانة '+(i+1),'Cell '+(i+1))})),
+   prompt:L('املأ الخانات السبع بحيث يطابق مجموع كل زوج متجاور الرقم فوقه، ومجموع الطرفين الرقم الذهبي.','Fill the seven cells so each adjacent pair matches the number above it, and the two ends match the golden total.'),
+   hints:[L('اجمع الزوجين الطرفيين واحذف مجموع الطرفين، مثل المستوى الأول.','Add the outer pairs and remove the ends sum, as in level one.'),
+    L('كرر العملية مع الزوجين اللي بعدهما.','Repeat the same step with the next pair of pairs.'),
+    L('آخر مرة حول الوسطى يبقى ضعفها.','The last time, around the centre, twice the centre remains.')],
+   scenes:[
+    {t:L('اللغز','The puzzle'),b:L('سبع خانات، مجاميع الأزواج فوق الأقواس ومجموع الطرفين تحت.','Seven cells, pair sums on the arcs and the ends sum below.'),vals:{},hi:[],ann:{ends:true},badge:''},
+    {t:L('نجمع الزوجين الطرفيين','Add the outer pairs'),b:L(`الزوجان الطرفيان ${p.pairs[0]} و${p.pairs[5]}.` ,`The outer pairs are ${p.pairs[0]} and ${p.pairs[5]}.`),vals:{},hi:[0,6],ann:{ends:true,arcHi:[0,5],chipTop:`${outer}`},badge:M(`${p.pairs[0]} + ${p.pairs[5]} = ${outer}`)},
+    {t:L('نحذف الطرفين','Remove the ends'),b:L(`نحذف مجموع الطرفين ${p.ends}، فيبقى ${neigh} وهو مجموع الخانتين المجاورتين للطرفين.` ,`Remove the ends sum ${p.ends}; ${neigh} remains, the sum of the cells next to the ends.`),vals:{},hi:[1,5],ann:{ends:true,cross:[0,6],arcs:[{from:1,to:5,label:`${neigh}`,color:COL.gold,dy:36}]},badge:M(`${outer} − ${p.ends} = ${neigh}`)},
+    {t:L('نكرر مع الزوجين التاليين','Repeat with the next pairs'),b:L(`الزوجان التاليان مجموعهما ${midPairs}، ونحذف منه مجموع المجاورتين للطرفين ${neigh}.` ,`The next two pairs add to ${midPairs}; remove the neighbours sum ${neigh} from it.`),vals:{},hi:[2,4],ann:{arcHi:[1,4],chipTop:`${midPairs}`,arcs:[{from:2,to:4,label:`${inner}`,color:COL.gold,dy:36}]},badge:M(`${midPairs} − ${neigh} = ${inner}`)},
+    {t:L('حول الوسطى','Around the centre'),b:L(`الزوجان حول الوسطى مجموعهما ${centrePairs}.` ,`The pairs around the centre add to ${centrePairs}.`),vals:{},hi:[2,3,4],ann:{arcHi:[2,3],chipTop:`${centrePairs}`},badge:M(`${p.pairs[2]} + ${p.pairs[3]} = ${centrePairs}`)},
+    {t:L('ضعف الوسطى','Twice the centre'),b:L(`نحذف مجموع المجاورتين للوسطى ${inner} من ${centrePairs}، فيبقى ${dbl}. وبما أن الخانة الوسطى تكررت في الحساب مرتين نقسم على 2.` ,`Remove the inner neighbours sum ${inner} from ${centrePairs}; ${dbl} remains. The centre cell was counted twice, so divide by 2.`),vals:{c3:centre},hi:[3],ann:{badgeAbove:{idx:3,label:`${dbl}`}},badge:M(`${centrePairs} − ${inner} = ${dbl}`)+(lang==='ar'?' ، ':' · ')+M(`${dbl} ÷ 2 = ${centre}`)},
+    {t:L('نتسلسل للخارج','Cascade outward'),b:L('من الوسطى نطلع للجهتين: كل خانة مجموع زوجها ناقص جارتها المعلومة.','From the centre we move out both ways: each cell is its pair sum minus its known neighbour.'),vals:{c1:S.c1,c2:S.c2,c3:centre,c4:S.c4,c5:S.c5},hi:[1,2,4,5],ann:{ends:true},badge:M(`${p.pairs[2]} − ${centre} = ${S.c2}`)+(lang==='ar'?' ، ':' · ')+M(`${p.pairs[3]} − ${centre} = ${S.c4}`)},
+    {t:L('نكمل الطرفين','Complete the ends'),b:L('ونتحقق أن مجموعهما هو الرقم الذهبي.','And check that their sum is the golden number.'),vals:{...S},hi:[],ann:{ends:true},badge:M(`${S.c0} + ${S.c6} = ${p.ends}`)},
+   ]};
+ }
  if(p.type==='chain'){
   const outer=p.pairs[0]+p.pairs[3],neigh=outer-p.ends,inner=p.pairs[1]+p.pairs[2],dbl=inner-neigh,centre=S.c2;
   return{fields:[0,1,2,3,4].map(i=>({id:'c'+i,label:L('الخانة '+(i+1),'Cell '+(i+1))})),
@@ -563,7 +718,7 @@ function present(p){
    scenes:[
     {t:L('اللغز','The puzzle'),b:L('مجاميع كل زوج متجاور فوق الأقواس، ومجموع الطرفين تحت.','Each adjacent pair sum sits on its arc, and the ends sum below.'),vals:{},hi:[],ann:{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:''},
     {t:L('نجمع الزوجين الطرفيين','Add the outer pairs'),b:L(`الزوجان الطرفيان ${p.pairs[0]} و${p.pairs[3]}، ومجموع الطرفين ${p.ends}.`,`The outer pairs are ${p.pairs[0]} and ${p.pairs[3]}, and the ends sum to ${p.ends}.`),vals:{},hi:[0,4],ann:{arcHi:[0,3],chipTop:`${outer}`,dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[0]} + ${p.pairs[3]} = ${outer}`)},
-    {t:L('نحذف الطرفين','Remove the ends'),b:L(`نحذف مجموع الطرفين ${p.ends} من ${outer}، فيبقى ${neigh} وهو مجموع الخانتين المجاورتين للطرفين.`,`Remove the ends sum ${p.ends} from ${outer}; ${neigh} remains, the sum of the two cells next to the ends.`),vals:{},hi:[1,3],ann:{cross:[0,4],arcs:[{from:1,to:3,label:`${neigh}`,color:COL.gold}],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${outer} − ${p.ends} = ${neigh}`)},
+    {t:L('نحذف الطرفين','Remove the ends'),b:L(`نحذف مجموع الطرفين ${p.ends} من ${outer}، فيبقى ${neigh} وهو مجموع الخانتين المجاورتين للطرفين.`,`Remove the ends sum ${p.ends} from ${outer}; ${neigh} remains, the sum of the two cells next to the ends.`),vals:{},hi:[1,3],ann:{cross:[0,4],arcs:[{from:1,to:3,label:`${neigh}`,color:COL.gold,dy:30}],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${outer} − ${p.ends} = ${neigh}`)},
     {t:L('حول الوسطى','Around the centre'),b:L('الزوجان حول الوسطى مجموعهما '+M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)+'.','The pairs around the centre add to '+M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)+'.'),vals:{},hi:[1,2,3],ann:{arcHi:[1,2],chipTop:`${inner}`},badge:M(`${p.pairs[1]} + ${p.pairs[2]} = ${inner}`)},
     {t:L('ضعف الوسطى','Twice the centre'),b:L(`نحذف مجموع المجاورتين ${neigh} من ${inner}، فيبقى ${dbl}. وبما أن الخانة الوسطى تكررت في الحساب مرتين نقسم على 2.`,`Remove the neighbours sum ${neigh} from ${inner}; ${dbl} remains. The centre cell was counted twice, so divide by 2.`),vals:{c2:centre},hi:[2],ann:{badgeAbove:{idx:2,label:`${dbl}`}},badge:M(`${inner} − ${neigh} = ${dbl}`)+(lang==='ar'?' ، ':' · ')+M(`${dbl} ÷ 2 = ${centre}`)},
     {t:L('نتسلسل للخارج','Cascade outward'),b:L('كل خانة هي مجموع زوجها ناقص جارتها المعلومة.','Each cell is its pair sum minus its known neighbour.'),vals:{c1:S.c1,c2:centre,c3:S.c3},hi:[1,3],ann:{dots:[0,4],brackets:[{from:0,to:4,ticks:[0,4],label:`${p.ends}`,color:COL.gold,pos:'below'}]},badge:M(`${p.pairs[2]} − ${centre} = ${S.c3}`)+(lang==='ar'?' ، ':' · ')+M(`${p.pairs[1]} − ${centre} = ${S.c1}`)},
@@ -572,17 +727,46 @@ function present(p){
  }
  if(p.type==='network'){
   return{fields:[{id:'square',label:L('المربع','Square')},{id:'circle',label:L('الدائرة','Circle')},{id:'triangle',label:L('المثلث','Triangle')}],
-   prompt:L(`المثلث مرتبط بدائرة ومربع، والدائرة اللي تحت مرتبطة بثلاثة مربعات، والـ${p.total} مرتبطة بمربعين ودائرة. أوجد قيمة كل شكل.` ,`The triangle links a circle and a square, the lower circle links three squares, and ${p.total} links two squares and a circle. Find each shape.`),
-   hints:[L('الدائرة اللي تحت تساوي ثلاثة مربعات.','The lower circle equals three squares.'),
-    L(`استبدل الدائرة بثلاثة مربعات داخل الـ${p.total}.`,`Substitute three squares for the circle inside ${p.total}.`),
-    L('يصير المجموع خمسة مربعات، اقسمه على خمسة.','The total becomes five squares; divide by five.')],
+   prompt:L(`المثلث مرتبط بدائرة و${p.triSq===2?'مربعين':'مربع'}، والدائرة اللي تحت مرتبطة بـ${p.k===3?'ثلاثة':'أربعة'} مربعات، والـ${p.total} مرتبطة بمربعين ودائرة. أوجد قيمة كل شكل.` ,`The triangle links a circle and ${p.triSq} square${p.triSq>1?'s':''}, the lower circle links ${p.k} squares, and ${p.total} links two squares and a circle. Find each shape.`),
+   hints:[L(`الدائرة اللي تحت تساوي ${p.k===3?'ثلاثة':'أربعة'} مربعات.`,`The lower circle equals ${p.k} squares.`),
+    L(`استبدل الدائرة بـ${p.k===3?'ثلاثة':'أربعة'} مربعات داخل الـ${p.total}.`,`Substitute ${p.k} squares for the circle inside ${p.total}.`),
+    L(`يصير المجموع ${p.k+2} مربعات، اقسمه على ${p.k+2}.`,`The total becomes ${p.k+2} squares; divide by ${p.k+2}.`)],
    scenes:[
     {t:L('المجموع دائرة ومربعان','The total is a circle and two squares'),b:L('ننظر إلى العلاقة اللي فوق: المجموع مرتبط بمربعين ودائرة.','Look at the upper relation: the total links two squares and a circle.'),vals:{},hi:[],ann:{focus:'total'},badge:M('□ + □ + ○ = '+p.total)},
-    {t:L('الدائرة ثلاثة مربعات','The circle is three squares'),b:L('الدائرة اللي تحت مرتبطة بثلاثة مربعات، فقيمتها ثلاثة أمثال المربع.','The lower circle links three squares, so it is worth three squares.'),vals:{},hi:[],ann:{focus:'lower'},badge:M('○ = 3 × □')},
-    {t:L('خطوة الاستبدال','The substitution step'),b:L(`الـ${p.total} عبارة عن مربعين ودائرة. نشيل الدائرة ونحط مكانها ثلاثة مربعات.` ,`${p.total} is two squares and a circle. Remove the circle and put three squares in its place.`),vals:{},hi:[],ann:{mode:'subst'},badge:M('□ + □ + ○ = '+p.total)},
-    {t:L('صارت خمسة مربعات','Now five squares'),b:L(`المربعان الأصليان وثلاثة مكان الدائرة: خمسة مربعات تساوي ${p.total}.`,`The two original squares plus three for the circle: five squares equal ${p.total}.`),vals:{},hi:[],ann:{mode:'five'},badge:M('5 × □ = '+p.total)},
-    {t:L('قيمة المربع','The square'),b:L(`نقسم ${p.total} على خمسة فيطلع المربع ${S.square}، والدائرة ثلاثة أمثاله ${S.circle}.`,`Divide ${p.total} by five: the square is ${S.square}, and the circle is three times that, ${S.circle}.`),vals:{square:S.square,circle:S.circle},hi:[],badge:M(`${p.total} ÷ 5 = ${S.square}`)},
-    {t:L('المثلث','The triangle'),b:L('المثلث دائرة ومربع: '+M(`${S.circle} + ${S.square} = ${S.triangle}`)+'.','The triangle is a circle plus a square: '+M(`${S.circle} + ${S.square} = ${S.triangle}`)+'.'),vals:{...S},hi:[],badge:M(`${S.circle} + ${S.square} = ${S.triangle}`)},
+    {t:L(`الدائرة ${p.k===3?'ثلاثة':'أربعة'} مربعات`,`The circle is ${p.k} squares`),b:L(`الدائرة اللي تحت مرتبطة بـ${p.k===3?'ثلاثة':'أربعة'} مربعات، فقيمتها ${p.k} أمثال المربع.`,`The lower circle links ${p.k} squares, so it is worth ${p.k} squares.`),vals:{},hi:[],ann:{focus:'lower'},badge:M('○ = '+p.k+' × □')},
+    {t:L('خطوة الاستبدال','The substitution step'),b:L(`الـ${p.total} عبارة عن مربعين ودائرة. نشيل الدائرة ونحط مكانها ${p.k===3?'ثلاثة':'أربعة'} مربعات.` ,`${p.total} is two squares and a circle. Remove the circle and put ${p.k} squares in its place.`),vals:{},hi:[],ann:{mode:'subst'},badge:M('□ + □ + ○ = '+p.total)},
+    {t:L(`صارت ${p.k+2} مربعات`,`Now ${p.k+2} squares`),b:L(`المربعان الأصليان و${p.k} مكان الدائرة: ${p.k+2} مربعات تساوي ${p.total}.`,`The two original squares plus ${p.k} for the circle: ${p.k+2} squares equal ${p.total}.`),vals:{},hi:[],ann:{mode:'five'},badge:M((p.k+2)+' × □ = '+p.total)},
+    {t:L('قيمة المربع','The square'),b:L(`نقسم ${p.total} على ${p.k+2} فيطلع المربع ${S.square}، والدائرة ${p.k} أمثاله ${S.circle}.`,`Divide ${p.total} by ${p.k+2}: the square is ${S.square}, and the circle is ${p.k} times that, ${S.circle}.`),vals:{square:S.square,circle:S.circle},hi:[],badge:M(`${p.total} ÷ ${p.k+2} = ${S.square}`)},
+    {t:L('المثلث','The triangle'),b:L(`المثلث دائرة و${p.triSq===2?'مربعان':'مربع'}: `+M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)+'.',`The triangle is a circle plus ${p.triSq} square${p.triSq>1?'s':''}: `+M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)+'.'),vals:{...S},hi:[],badge:M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)},
+   ]};
+ }
+ if(p.type==='tree'&&p.level===1){
+  return{fields:[{id:'a',label:L('الفرع الأول','First branch')},{id:'b',label:L('الفرع الثاني','Second branch')}],
+   prompt:L('كل مربع يساوي مجموع المربعين المرتبطين به تحته. أوجد قيمتي الفرعين.','Each box equals the sum of the two boxes linked below it. Find the two branch values.'),
+   hints:[L('ابدأ من تحت، من الأرقام المعلومة.','Start at the bottom, from the given numbers.'),
+    L(`الفرع الأول يجمع ${p.f} و${p.g}.` ,`The first branch adds ${p.f} and ${p.g}.`),
+    L(`والفرع الثاني يجمع ${p.e} و${p.h}.` ,`The second branch adds ${p.e} and ${p.h}.`)],
+   scenes:[
+    {t:L('نبدأ من تحت','Start at the bottom'),b:L('كل فرع يجمع الرقمين اللي تحته.','Each branch adds the two numbers below it.'),vals:{},hi:['a','b'],badge:''},
+    {t:L('الفرع الأول','The first branch'),b:L(`الفرع الأول يجمع ${p.f} و${p.g}.` ,`The first branch adds ${p.f} and ${p.g}.`),vals:{a:S.a},hi:['a'],badge:M(`${p.f} + ${p.g} = ${S.a}`)},
+    {t:L('الفرع الثاني','The second branch'),b:L(`الفرع الثاني يجمع ${p.e} و${p.h}.` ,`The second branch adds ${p.e} and ${p.h}.`),vals:{a:S.a,b:S.b},hi:['b'],badge:M(`${p.e} + ${p.h} = ${S.b}`)},
+    {t:L('نتحقق من الجذر','Check the root'),b:L('مجموع الفرعين هو الجذر اللي فوق.','The two branches add up to the root above.'),vals:{...S},hi:['a','b'],badge:M(`${S.a} + ${S.b} = ${p.root}`)},
+   ]};
+ }
+ if(p.type==='tree'&&p.level===3){
+  const known=p.f+p.g,rest=p.root-known-p.e;
+  return{fields:[{id:'f',label:L('المربع فوق '+p.f1+' و'+p.f2,'Box above '+p.f1+' and '+p.f2)},{id:'c',label:L('المربع فوقه والـ'+p.g,'Box above it and '+p.g)},{id:'d',label:L('المربع المشترك','Shared box')},{id:'a',label:L('الفرع الأول','First branch')},{id:'b',label:L('الفرع الثاني','Second branch')}],
+   prompt:L('كل مربع يساوي مجموع المربعين المرتبطين به تحته، وفي الشجرة مربع مشترك وفرع أعمق. أكملها.','Each box equals the sum of the two boxes linked below it; the tree has a shared box and a deeper branch. Complete it.'),
+   hints:[L('ابدأ من أعمق نقطة تحت.','Start at the deepest point.'),
+    L('بعدها المربع اللي فوقه يجمعه مع جاره.','Then the box above it adds it to its neighbour.'),
+    L('المشترك يدخل في الفرعين فيُحسب مرتين.','The shared box enters both branches, so it is counted twice.')],
+   scenes:[
+    {t:L('أعمق نقطة','The deepest point'),b:L(`المربع الأعمق يجمع ${p.f1} و${p.f2}.` ,`The deepest box adds ${p.f1} and ${p.f2}.`),vals:{},hi:['f'],badge:M(`${p.f1} + ${p.f2} = ${p.f}`)},
+    {t:L('نطلع درجة','One level up'),b:L(`المربع اللي فوقه يجمعه مع ${p.g}.` ,`The box above it adds it to ${p.g}.`),vals:{f:p.f,c:known},hi:['c'],badge:M(`${p.f} + ${p.g} = ${known}`)},
+    {t:L('نفكك الجذر','Expand the root'),b:L('الفرع الأول هو المربع المعروف والمشترك، والثاني المشترك والرقم المعلوم. المشترك في الفرعين.','The first branch is the known box plus the shared box; the second is the shared box plus the given number. The shared box is in both.'),vals:{f:p.f,c:known},hi:['a','b','d'],ann:{badge:`(${known} + ?) + (? + ${p.e}) = ${p.root}`},badge:L('المشترك موجود في الفرعين معًا','The shared box sits in both branches')},
+    {t:L('انتبه للمشترك','Watch the shared box'),b:L('لا نحسبه مرة واحدة بل مرتين.','We do not count it once, but twice.'),vals:{f:p.f,c:known},hi:['d'],ann:{badge:`${known} + ${p.e} + 2×? = ${p.root}`},badge:L('المشترك تكرر مرتين لأنه في الفرعين','The shared box is counted twice because it is in both branches')},
+    {t:L('نطرح المعروف','Subtract the known'),b:L(`نطرح المعروف ${known} و${p.e} من الجذر ${p.root}، فيبقى ${rest} وهو ضعف المشترك. وبما أنه تكرر مرتين نقسم على 2.` ,`Subtract the known ${known} and ${p.e} from the root ${p.root}; ${rest} remains, twice the shared box. It was counted twice, so divide by 2.`),vals:{f:p.f,c:known,d:S.d},hi:['d'],badge:M(`${p.root} − ${known} − ${p.e} = ${rest}`)+(lang==='ar'?' ، ':' · ')+M(`${rest} ÷ 2 = ${S.d}`)},
+    {t:L('نكمل الشجرة','Complete the tree'),b:L('الفرع الأول '+M(`${known} + ${S.d} = ${S.a}`)+'، والثاني '+M(`${S.d} + ${p.e} = ${S.b}`)+'، ومجموعهما الجذر.','First branch '+M(`${known} + ${S.d} = ${S.a}`)+'; second '+M(`${S.d} + ${p.e} = ${S.b}`)+'; together they make the root.'),vals:{...S},hi:['a','b'],badge:M(`${S.a} + ${S.b} = ${p.root}`)},
    ]};
  }
  if(p.type==='tree'){
@@ -602,55 +786,69 @@ function present(p){
    ]};
  }
  if(p.type==='row8'){
-  const pair=p.total-p.a;
-  return{fields:[1,2,3,4,5,6].map(i=>({id:'x'+i,label:L('المربع '+(i+1),'Cell '+(i+1))})),
-   prompt:L(`ثمانية مربعات، أولها ${p.a} وآخرها ${p.b}، ومجموع أي ثلاث خانات متجاورة ${p.total}. أكملها.` ,`Eight cells, first ${p.a}, last ${p.b}, and every three adjacent cells sum to ${p.total}. Complete the row.`),
+  const pair=p.total-p.a, n=p.n;
+  const fields=Object.keys(S).map(id=>({id,label:L('المربع '+(Number(id.slice(1))+1),'Cell '+(Number(id.slice(1))+1))}));
+  const prompt=p.level===2
+   ?L(`ثمانية مربعات، أولها ${p.a} وثالثها ${p.c}، ومجموع أي ثلاث خانات متجاورة ${p.total}. أكملها.` ,`Eight cells, first ${p.a}, third ${p.c}, and every three adjacent cells sum to ${p.total}. Complete the row.`)
+   :L(`${n===10?'عشرة':'ثمانية'} مربعات، أولها ${p.a} وآخرها ${p.seq[n-1]}${p.level===3?' وثالثها '+p.c:''}، ومجموع أي ثلاث خانات متجاورة ${p.total}. أكملها.` ,`${n} cells, first ${p.a}, last ${p.seq[n-1]}${p.level===3?', third '+p.c:''}, and every three adjacent cells sum to ${p.total}. Complete the row.`);
+  const scenes=[
+    {t:L(`${n===10?'عشرة':'ثمانية'} مربعات`,`${n} cells`),b:L(`مجموع أي ثلاث خانات متجاورة ${p.total}.` ,`Every three adjacent cells sum to ${p.total}.`),vals:{},hi:[],ann:{brackets:[{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M('□ + □ + □ = '+p.total)},
+    {t:L('المربعان الفارغان','The two empty cells'),b:L(`الأول ${p.a}، وكم باقي عشان يصير ${p.total}؟ الباقي ${pair}، فمجموع المربعين التاليين ${pair}.`,`The first is ${p.a}; how much is left to reach ${p.total}? ${pair}, so the next two cells sum to ${pair}.`),vals:{},hi:[1,2],ann:{brackets:[{from:1,to:2,label:`${pair}`,color:COL.pink,pos:'above'},{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M(`${p.total} − ${p.a} = ${pair}`)},
+  ];
+  if(p.level===2){
+   scenes.push({t:L('الثالث معلوم','The third is given'),b:L(`المربعان الثاني والثالث مجموعهما ${pair}، والثالث ${p.c}، فالثاني ${p.b}.` ,`Cells two and three sum to ${pair}, and the third is ${p.c}, so the second is ${p.b}.`),vals:{x1:p.b},hi:[1,2],ann:{brackets:[{from:1,to:2,label:`${pair}`,color:COL.pink,pos:'above'}]},badge:M(`${pair} − ${p.c} = ${p.b}`)});
+   scenes.push({t:L('النمط يتكرر','The pattern repeats'),b:L('إذا نقلنا الثلاث خانات خطوة، يتكرر الأول في الرابع، والثاني في الخامس، والثالث في السادس.','Slide the three cells one step: the first repeats in the fourth, the second in the fifth, the third in the sixth.'),vals:{x1:p.b,x3:p.a,x4:p.b,x5:p.c},hi:[3,4,5],ann:{brackets:[{from:3,to:5,label:`${p.total}`,color:COL.green,pos:'below'}]},badge:M(`${p.a} , ${p.b} , ${p.c}`)});
+   scenes.push({t:L('نكمل للآخر','Complete to the end'),b:L(`السابع مثل الأول ${p.a}، والثامن مثل الثاني ${p.b}.` ,`The seventh matches the first, ${p.a}, and the eighth matches the second, ${p.b}.`),vals:{...S},hi:[6,7],badge:M(p.seq.join(' , '))});
+  }else{
+   scenes.push({t:L('المربع الرابع يتكرر','The fourth repeats'),b:L(`الثلاث خانات التالية مجموعها ${p.total} أيضًا، وأول اثنتين منها مجموعهما ${pair}، فالرابع يساوي ${p.a} مثل الأول.` ,`The next three also sum to ${p.total}, and their first two sum to ${pair}, so the fourth equals ${p.a}, like the first.`),vals:{x3:p.a},hi:[3],ann:{brackets:[{from:4,to:5,label:`${pair}`,color:COL.red,pos:'above'},{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'},{from:3,to:5,label:`${p.total}`,color:COL.green,pos:'below'}]},badge:M(`${p.total} − ${pair} = ${p.a}`)});
+   scenes.push({t:L('نكمل التكرار','Repeat again'),b:L(`بنفس العملية يتكرر النمط كل ثلاث خانات حتى الآخر.`,'The same step repeats the pattern every three cells to the end.'),vals:Object.fromEntries(p.seq.map((v,i)=>['x'+i,v]).filter(([id])=>id in S&&[3,6].includes(Number(id.slice(1))))),hi:[6],ann:{brackets:[{from:4,to:5,label:`${pair}`,color:COL.pink,pos:'above'},{from:3,to:5,label:`${p.total}`,color:COL.green,pos:'below'}]},badge:M(`${p.total} − ${p.a} = ${pair}`)});
+   if(p.level===3){
+    scenes.push({t:L('الثالث معلوم','The third is given'),b:L(`الثاني والثالث مجموعهما ${pair}، والثالث ${p.c}، فالثاني ${p.b}، وبعده يتكرر النمط.` ,`Cells two and three sum to ${pair}, and the third is ${p.c}, so the second is ${p.b}; then the pattern repeats.`),vals:{x1:p.b,x3:p.a,x4:p.b,x6:p.a,x7:p.b},hi:[1,2],ann:{brackets:[{from:1,to:2,label:`${pair}`,color:COL.pink,pos:'above'}]},badge:M(`${pair} − ${p.c} = ${p.b}`)});
+   }else{
+    scenes.push({t:L('من الطرف الأخير','From the far end'),b:L(`السادس والسابع والثامن مجموعهم ${p.total}، والسابع ${p.a} والثامن ${p.b}، فالسادس ${S.x5}.` ,`Cells six, seven and eight sum to ${p.total}; seven is ${p.a} and eight is ${p.b}, so six is ${S.x5}.`),vals:{x3:p.a,x5:S.x5,x6:p.a},hi:[5,6,7],ann:{brackets:[{from:5,to:7,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M(`${p.total} − ${p.a} − ${p.b} = ${S.x5}`)});
+   }
+   scenes.push({t:L('الباقي سهل','The rest is easy'),b:L('النمط يتكرر كل ثلاث خانات، وكل ثلاث متجاورة مجموعها '+p.total+'.','The pattern repeats every three cells, and every three neighbours sum to '+p.total+'.'),vals:{...S},hi:[],badge:M(p.seq.join(' , '))});
+  }
+  return{fields,prompt,
    hints:[L(`المربعان بعد الـ${p.a} مجموعهما الباقي حتى ${p.total}.` ,`The two cells after ${p.a} make up the rest of ${p.total}.`),
     L('إذا نقلنا الثلاث خانات خطوة، يتكرر المربع الأول في الرابع.','Slide the three cells one step and the first cell repeats in the fourth.'),
-    L('ومن الطرف الأخير نعرف السادس، والباقي سهل.','From the far end we get the sixth cell, and the rest follows.')],
-   scenes:[
-    {t:L('ثمانية مربعات','Eight cells'),b:L(`مجموع أي ثلاث خانات متجاورة ${p.total}.` ,`Every three adjacent cells sum to ${p.total}.`),vals:{},hi:[],ann:{brackets:[{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M('□ + □ + □ = '+p.total)},
-    {t:L('المربعان الفارغان','The two empty cells'),b:L(`الأول ${p.a}، وكم باقي عشان يصير ${p.total}؟ الباقي ${pair}، فمجموع المربعين التاليين ${pair}.`,`The first is ${p.a}; how much is left to reach ${p.total}? ${pair}, so the next two cells sum to ${pair}.`),vals:{},hi:[1,2],ann:{brackets:[{from:1,to:2,label:`${pair}`,color:COL.pink,pos:'above'},{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M(`${p.total} − ${p.a} = ${pair}`)},
-    {t:L('المربع الرابع يتكرر','The fourth repeats'),b:L(`الثلاث خانات التالية مجموعها ${p.total} أيضًا، وأول اثنتين منها مجموعهما ${pair}، فالرابع يساوي ${p.a} مثل الأول.` ,`The next three also sum to ${p.total}, and their first two sum to ${pair}, so the fourth equals ${p.a}, like the first.`),vals:{x3:p.a},hi:[3],ann:{brackets:[{from:4,to:5,label:`${pair}`,color:COL.red,pos:'above'},{from:0,to:2,label:`${p.total}`,color:COL.cy,pos:'below'},{from:3,to:5,label:`${p.total}`,color:COL.green,pos:'below'}]},badge:M(`${p.total} − ${pair} = ${p.a}`)},
-    {t:L('نكمل التكرار','Repeat again'),b:L(`بنفس العملية: الخامس والسادس مجموعهما ${pair}، والسابع ${p.a}.`,`Same step again: the fifth and sixth sum to ${pair}, and the seventh is ${p.a}.`),vals:{x3:p.a,x6:p.a},hi:[4,5,6],ann:{brackets:[{from:4,to:5,label:`${pair}`,color:COL.pink,pos:'above'},{from:3,to:5,label:`${p.total}`,color:COL.green,pos:'below'},{from:4,to:6,label:`${p.total}`,color:COL.green,pos:'below',yOff:88}]},badge:M(`${p.total} − ${p.a} = ${pair}`)},
-    {t:L('من الطرف الأخير','From the far end'),b:L(`السادس والسابع والثامن مجموعهم ${p.total}، والسابع ${p.a} والثامن ${p.b}، فالسادس ${S.x5}.` ,`Cells six, seven and eight sum to ${p.total}; seven is ${p.a} and eight is ${p.b}, so six is ${S.x5}.`),vals:{x3:p.a,x5:S.x5,x6:p.a},hi:[5,6,7],ann:{brackets:[{from:5,to:7,label:`${p.total}`,color:COL.cy,pos:'below'}]},badge:M(`${p.total} − ${p.a} − ${p.b} = ${S.x5}`)},
-    {t:L('الباقي سهل','The rest is easy'),b:L(`الخامس يكمل مجموع المربعين ${pair} مع السادس، والثالث مثله، والثاني يكمل مجموعه مع الثالث. النمط يتكرر كل ثلاث خانات.`,'The fifth completes the pair with the sixth, the third matches it, and the second completes its pair. The pattern repeats every three cells.'),vals:{...S},hi:[],badge:M(p.seq.join(' , '))},
-   ]};
+    L(p.level===1?'ومن الطرف الأخير نعرف السادس، والباقي سهل.':'النمط نفسه يتكرر كل ثلاث خانات حتى الآخر.',p.level===1?'From the far end we get the sixth cell, and the rest follows.':'The same pattern repeats every three cells to the end.')],
+   scenes};
  }
  if(p.type==='consecutive'){
   const half=p.n/2,midSum=p.total/half,mid1=p.seq[half-1],mid2=p.seq[half];
   return{fields:p.seq.map((v,i)=>({id:'n'+i,label:L('العدد '+(i+1),'Number '+(i+1))})),
-   prompt:L(`${p.n} أعداد طبيعية متتالية مجموعها ${p.total}. أوجدها.` ,`${p.n} consecutive natural numbers sum to ${p.total}. Find them.`),
+   prompt:L(p.step===2?`${p.n} أعداد ${p.seq[0]%2?'فردية':'زوجية'} متتالية مجموعها ${p.total}. أوجدها.`:`${p.n} أعداد طبيعية متتالية مجموعها ${p.total}. أوجدها.` ,p.step===2?`${p.n} consecutive ${p.seq[0]%2?'odd':'even'} numbers sum to ${p.total}. Find them.`:`${p.n} consecutive natural numbers sum to ${p.total}. Find them.`),
    hints:[L('الأزواج المتقابلة من الطرفين لها المجموع نفسه.','Pairs opposite each other from the ends share the same sum.'),
     L(`اقسم المجموع على نصف عدد الخانات: ${p.total} ÷ ${half}.` ,`Divide the total by half the count: ${p.total} ÷ ${half}.`),
-    L('الناتج مجموع العددين اللي في النص، وهما متتاليان.','The result is the sum of the two middle numbers, which are consecutive.')],
+    L(p.step===2?'الناتج مجموع العددين اللي في النص، والفرق بينهما اثنان.':'الناتج مجموع العددين اللي في النص، وهما متتاليان.',p.step===2?'The result is the sum of the two middle numbers, which differ by two.':'The result is the sum of the two middle numbers, which are consecutive.')],
    scenes:[
     {t:L('نقسم على نصف عدد الدوائر','Divide by half the circles'),b:L(`${p.n} دوائر، نصف عددها ${half}. نقسم الناتج على نصف عدد الدوائر فيطلع مجموع العددين اللي في النص.` ,`${p.n} circles; half the count is ${half}. Divide the total by half the number of circles to get the sum of the two middle numbers.`),vals:{},hi:[],ann:{middle:true,middleLabel:`${midSum}`},badge:M(`${p.total} ÷ ${half} = ${midSum}`)},
-    {t:L('مجموع اللي في النص','The middle pair'),b:L(`العددان الأوسطان متتاليان ومجموعهما ${midSum}، فيكونان ${mid1} و${mid2}.`,`The two middle numbers are consecutive and sum to ${midSum}, so they are ${mid1} and ${mid2}.`),vals:{['n'+(half-1)]:mid1,['n'+half]:mid2},hi:[],ann:{middle:true,middleLabel:`${midSum}`},badge:M(`(${midSum} − 1) ÷ 2 = ${mid1}`)},
-    {t:L('نكمل للخارج','Complete outward'),b:L('ننقص واحدًا كل خطوة لجهة، ونزيد واحدًا للجهة الثانية، ونتحقق من المجموع.','Step down by one in one direction and up by one in the other, then check the total.'),vals:{...S},hi:[],ann:{middle:true,middleLabel:`${midSum}`},badge:M(p.seq.join(' + ')+' = '+p.total)},
+    {t:L('مجموع اللي في النص','The middle pair'),b:L(p.step===2?`العددان الأوسطان الفرق بينهما اثنان ومجموعهما ${midSum}، فيكونان ${mid1} و${mid2}. الأزواج المتقابلة مجموعها واحد مهما كان الفرق الثابت.`:`العددان الأوسطان متتاليان ومجموعهما ${midSum}، فيكونان ${mid1} و${mid2}.`,p.step===2?`The middle numbers differ by two and sum to ${midSum}, so they are ${mid1} and ${mid2}. Opposite pairs share one sum whatever the fixed step.`:`The two middle numbers are consecutive and sum to ${midSum}, so they are ${mid1} and ${mid2}.`),vals:{['n'+(half-1)]:mid1,['n'+half]:mid2},hi:[],ann:{middle:true,middleLabel:`${midSum}`},badge:M(`(${midSum} − ${p.step}) ÷ 2 = ${mid1}`)},
+    {t:L('نكمل للخارج','Complete outward'),b:L(p.step===2?'ننقص اثنين كل خطوة لجهة، ونزيد اثنين للجهة الثانية، ونتحقق من المجموع.':'ننقص واحدًا كل خطوة لجهة، ونزيد واحدًا للجهة الثانية، ونتحقق من المجموع.',p.step===2?'Step down by two in one direction and up by two in the other, then check the total.':'Step down by one in one direction and up by one in the other, then check the total.'),vals:{...S},hi:[],ann:{middle:true,middleLabel:`${midSum}`},badge:M(p.seq.join(' + ')+' = '+p.total)},
    ]};
  }
  if(p.type==='unknown'){
-  const parts=p.m*p.d+1;
+  const parts=p.m*p.d+p.q;
   const partName=p.d===4?L('أرباع','quarters'):p.d===2?L('أنصاف','halves'):L('أخماس','fifths');
   const partUnit=p.d===4?'ربعًا':p.d===2?'نصفًا':'خمسًا';
   return{fields:[{id:'x',label:L('قيمة الدائرة','Circle value')}],
-   prompt:L(`دائرة مقسومة على ${p.d} زائد الدائرة نفسها مضروبة في ${p.m} يساوي ${p.total}. كم قيمة الدائرة؟` ,`A circle divided by ${p.d} plus the same circle times ${p.m} equals ${p.total}. What is the circle?`),
+   prompt:L(p.q>1?`ثلاثة أرباع دائرة زائد الدائرة نفسها مضروبة في ${p.m} يساوي ${p.total}. كم قيمة الدائرة؟`:`دائرة مقسومة على ${p.d} زائد الدائرة نفسها مضروبة في ${p.m} يساوي ${p.total}. كم قيمة الدائرة؟` ,p.q>1?`Three quarters of a circle plus the same circle times ${p.m} equals ${p.total}. What is the circle?`:`A circle divided by ${p.d} plus the same circle times ${p.m} equals ${p.total}. What is the circle?`),
    hints:[L(`حوّل الدائرة الكاملة إلى ${p.d} ${partName}.` ,`Turn one whole circle into ${p.d} ${partName}.`),
-    L(`${p.m} دوائر كاملة تساوي ${p.m*p.d} ${partName}، ومعها جزء واحد.` ,`${p.m} whole circles make ${p.m*p.d} ${partName}, plus one more part.`),
+    L(`${p.m} دوائر كاملة تساوي ${p.m*p.d} ${partName}، ومعها ${p.q===1?'جزء واحد':p.q+' أجزاء'}.` ,`${p.m} whole circles make ${p.m*p.d} ${partName}, plus ${p.q} more part${p.q>1?'s':''}.`),
     L(`المجموع ${parts} جزءًا متساويًا يساوي ${p.total}.` ,`In total ${parts} equal parts equal ${p.total}.`)],
    scenes:[
-    {t:L('المسألة','The problem'),b:L(`${p.d===4?'ربع':p.d===2?'نصف':'خمس'} دائرة زائد ${p.m} دوائر كاملة يساوي ${p.total}.` ,`One ${p.d===4?'quarter':p.d===2?'half':'fifth'} of a circle plus ${p.m} whole circles equals ${p.total}.`),vals:{},hi:['x'],ann:{mode:'problem'},badge:M(`○ ÷ ${p.d} + ○ × ${p.m} = ${p.total}`)},
+    {t:L('المسألة','The problem'),b:L(p.q>1?`ثلاثة أرباع دائرة زائد ${p.m} دوائر كاملة يساوي ${p.total}.`:`ربع دائرة زائد ${p.m} دوائر كاملة يساوي ${p.total}.` ,p.q>1?`Three quarters of a circle plus ${p.m} whole circles equals ${p.total}.`:`One quarter of a circle plus ${p.m} whole circles equals ${p.total}.`),vals:{},hi:['x'],ann:{mode:'problem'},badge:M(p.q>1?`${p.q} × (○ ÷ ${p.d}) + ○ × ${p.m} = ${p.total}`:`○ ÷ ${p.d} + ○ × ${p.m} = ${p.total}`)},
     {t:L('نحوّل الكل إلى '+partName,'Turn the wholes into '+partName),b:L(`الدائرة الواحدة فيها ${p.d} ${partName}، فالدوائر الكاملة تساوي ${p.m*p.d} ${partUnit}.` ,`One circle holds ${p.d} ${partName}, so the whole circles make ${p.m*p.d} ${partName}.`),vals:{},hi:['x'],ann:{mode:'wholes'},badge:M(`${p.m} × ${p.d} = ${p.m*p.d}`)},
-    {t:L('نجمع ال'+partName,'Gather the '+partName),b:L(`جزء واحد زائد ${p.m*p.d} ${partUnit} يساوي ${parts} جزءًا، ومجموعها ${p.total}.` ,`One part plus ${p.m*p.d} ${partName} makes ${parts} parts totalling ${p.total}.`),vals:{},hi:['x'],ann:{mode:'gather'},badge:M(`1 + ${p.m*p.d} = ${parts}`)},
+    {t:L('نجمع ال'+partName,'Gather the '+partName),b:L(`${p.q===1?'جزء واحد':p.q+' أجزاء'} زائد ${p.m*p.d} ${partUnit} يساوي ${parts} جزءًا، ومجموعها ${p.total}.` ,`${p.q} part${p.q>1?'s':''} plus ${p.m*p.d} ${partName} makes ${parts} parts totalling ${p.total}.`),vals:{},hi:['x'],ann:{mode:'gather'},badge:M(`${p.q} + ${p.m*p.d} = ${parts}`)},
     {t:L('قيمة الجزء','Value of one part'),b:L(`${parts} جزءًا تساوي ${p.total}، فالجزء الواحد ${p.part}.` ,`${parts} parts equal ${p.total}, so one part is ${p.part}.`),vals:{},hi:['x'],ann:{mode:'part'},badge:M(`${p.total} ÷ ${parts} = ${p.part}`)},
     {t:L('قيمة الدائرة','Value of the circle'),b:L(`الدائرة ${p.d} أجزاء، ونتحقق من المسألة الأصلية.` ,`The circle is ${p.d} parts, and we check the original problem.`),vals:{x:S.x},hi:['x'],ann:{mode:'whole'},badge:M(`${p.d} × ${p.part} = ${S.x}`)},
    ]};
  }
  if(p.type==='scale'){
   const diff=p.rightKg-p.leftKg;
-  return{fields:[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')}],
-   prompt:L(`كفة فيها ${p.leftBalls} كرات و${p.leftKg} كجم، وكفة فيها ${p.rightBalls} كرات و${p.rightKg} كجم، والميزان متوازن. كم وزن الكرة؟` ,`One pan holds ${p.leftBalls} balls and ${p.leftKg} kg; the other holds ${p.rightBalls} balls and ${p.rightKg} kg, and the scale balances. How heavy is one ball?`),
+  return{fields:p.level===3?[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')},{id:'combo',label:L(`وزن ${p.askBalls} كرات و${p.askKg} كجم` ,`Weight of ${p.askBalls} balls + ${p.askKg} kg`)}]:[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')}],
+   prompt:L(`كفة فيها ${p.leftBalls} كرات و${p.leftKg} كجم، وكفة فيها ${p.rightBalls} كرات و${p.rightKg} كجم، والميزان متوازن. كم وزن الكرة؟${p.level===3?' وبعدها كم وزن '+p.askBalls+' كرات و'+p.askKg+' كجم معًا؟':''}` ,`One pan holds ${p.leftBalls} balls and ${p.leftKg} kg; the other holds ${p.rightBalls} balls and ${p.rightKg} kg, and the scale balances. How heavy is one ball?${p.level===3?' Then how heavy are '+p.askBalls+' balls plus '+p.askKg+' kg together?':''}`),
    hints:[L('احذف المتساوي من الكفتين: الكرات المشتركة والوزن المشترك.','Remove what is equal from both pans: the common balls and common weight.'),
     L(`يبقى ${p.extra} كرات مقابل ${diff} كجم.` ,`${p.extra} balls remain against ${diff} kg.`),
     L('اقسم الوزن الباقي على عدد الكرات الباقية.','Divide the remaining weight by the remaining balls.')],
@@ -660,6 +858,37 @@ function present(p){
     {t:L('يبقى الفرق وحده','Only the difference remains'),b:L(`${p.extra} كرات في كفة، و${diff} كجم في الكفة الثانية.` ,`${p.extra} balls on one pan and ${diff} kg on the other.`),vals:{},hi:[],ann:{mode:'remain'},badge:L(`${p.extra} كرات تساوي ${diff} كجم`,M(`${p.extra} ○ = ${diff} kg`))},
     {t:L('نقسم على الكرات','Divide by the balls'),b:L(`وبما أن الكرات متساوية، نقسم ${diff} عليها.` ,`The balls are equal, so divide ${diff} among them.`),vals:{w:S.w},hi:[],ann:{mode:'one'},badge:L(`القسمة تعطي ${S.w} كجم للكرة الواحدة`,M(`${diff} ÷ ${p.extra} = ${S.w} kg`))},
     {t:L('نتحقق','Check'),b:L(`كل كرة ${S.w} كجم، والكفتان متساويتان.` ,`Each ball is ${S.w} kg and the pans are equal.`),vals:{w:S.w},hi:[],ann:{mode:'play'},badge:M(`${p.leftBalls}×${S.w}+${p.leftKg} = ${p.rightBalls}×${S.w}+${p.rightKg} = ${p.leftBalls*S.w+p.leftKg}`)},
+    ...(p.level===3?[{t:L('ننقل النتيجة لتركيبة جديدة','Use the result in a new combination'),b:L(`عرفنا وزن الكرة ${S.w} كجم، فوزن ${p.askBalls} كرات هو ${p.askBalls} في ${S.w}، ونزيد عليه ${p.askKg} كجم.` ,`One ball is ${S.w} kg, so ${p.askBalls} balls weigh ${p.askBalls} times ${S.w}, then add ${p.askKg} kg.`),vals:{w:S.w},hi:[],ann:{mode:'combo'},badge:M(`${p.askBalls} × ${S.w} + ${p.askKg} = ${p.combo}`)}]:[]),
+   ]};
+ }
+ if(p.type==='pairwise'&&p.level===2){
+  const dblC=p.ct+p.diff;
+  return{fields:[{id:'circle',label:L('الدائرة','Circle')},{id:'triangle',label:L('المثلث','Triangle')},{id:'square',label:L('المربع','Square')}],
+   prompt:L('مجموعان معلومان وفرق بين الدائرة والمثلث معلوم. أوجد قيمة كل شكل.','Two pair sums and the difference between circle and triangle are known. Find every shape.'),
+   hints:[L('انظر إلى الدائرة والمثلث: مجموعهما معلوم وفرقهما معلوم.','Look at circle and triangle: their sum and difference are both known.'),
+    L('اجمع المجموع والفرق، فيلغي المثلث ويبقى ضعف الدائرة.','Add the sum and the difference; the triangle cancels and twice the circle remains.'),
+    L('بعدها المثلث من مجموعه مع الدائرة، والمربع من مجموعه مع المثلث.','Then the triangle from its sum with the circle, and the square from its sum with the triangle.')],
+   scenes:[
+    {t:L('مجموعان وفرق','Two sums and a difference'),b:L('الدائرة والمثلث مجموعهما معلوم وفرقهما معلوم، والمثلث والمربع مجموعهما معلوم.','Circle plus triangle and circle minus triangle are known, and triangle plus square is known.'),vals:{},hi:[],badge:M(`○ + △ = ${p.ct}`)+(lang==='ar'?' ، ':' · ')+M(`○ − △ = ${p.diff}`)+(lang==='ar'?' ، ':' · ')+M(`△ + □ = ${p.ts}`)},
+    {t:L('نجمع المجموع والفرق','Add the sum and the difference'),b:L('نجمع مجموع الدائرة والمثلث مع فرقهما، فيلغي المثلث نفسه ويبقى ضعف الدائرة.','Add the circle-triangle sum to their difference; the triangle cancels and twice the circle remains.'),vals:{},hi:['circle'],badge:M(`${p.ct} + ${p.diff} = ${dblC}`)},
+    {t:L('قيمة الدائرة','The circle'),b:L(`وبما أن الدائرة تكررت في الحساب مرتين، نقسم ${dblC} على اثنين.` ,`The circle was counted twice, so divide ${dblC} by two.`),vals:{circle:S.circle},hi:['circle'],badge:M(`${dblC} ÷ 2 = ${S.circle}`)},
+    {t:L('المثلث ثم المربع','Triangle, then square'),b:L('المثلث هو مجموع الدائرة والمثلث ناقص الدائرة، والمربع هو مجموع المثلث والمربع ناقص المثلث.','The triangle is the circle-triangle sum minus the circle; the square is the triangle-square sum minus the triangle.'),vals:{...S},hi:['triangle','square'],badge:M(`${p.ct} − ${S.circle} = ${S.triangle}`)+(lang==='ar'?' ، ':' · ')+M(`${p.ts} − ${S.triangle} = ${S.square}`)},
+    {t:L('نتحقق','Check'),b:L('نتحقق من المجموعين والفرق بالقيم اللي طلعت.','Check both sums and the difference with the values found.'),vals:{...S},hi:[],badge:M(`${S.circle} + ${S.triangle} = ${p.ct}`)+(lang==='ar'?' ، ':' · ')+M(`${S.circle} − ${S.triangle} = ${p.diff}`)},
+   ]};
+ }
+ if(p.type==='pairwise'&&p.level===3){
+  const all=p.eqs[0]+p.eqs[1]+p.eqs[2],one=all/4;
+  return{fields:[{id:'circle',label:L('الدائرة','Circle')},{id:'triangle',label:L('المثلث','Triangle')},{id:'square',label:L('المربع','Square')}],
+   prompt:L('ثلاث معادلات، وكل معادلة تكرر شكلًا مختلفًا. أوجد قيمة كل شكل.','Three equations, each repeating a different shape. Find every shape.'),
+   hints:[L('اجمع المعادلات الثلاث كلها.','Add all three equations together.'),
+    L('عدّ كل شكل: كم مرة ظهر؟','Count each shape: how many times does it appear?'),
+    L('اقسم على عدد مرات التكرار، ثم اطرح كل معادلة من الكل.','Divide by the repetition count, then subtract each equation from the whole.')],
+   scenes:[
+    {t:L('نجمع المعادلات الثلاث','Add the three equations'),b:L('كل معادلة تكرر شكلًا مختلفًا. نجمعها كلها.','Each equation repeats a different shape. Add them all.'),vals:{},hi:[],badge:M(`${p.eqs[0]} + ${p.eqs[1]} + ${p.eqs[2]} = ${all}`)},
+    {t:L('نعدّ كل شكل','Count each shape'),b:L('كل شكل ظهر أربع مرات في المجموع الكلي.','Each shape appears four times in the grand total.'),vals:{},hi:[],ann:{mode:'mixedCount'},badge:L('أربعة مربعات وأربع دوائر وأربعة مثلثات','Four squares, four circles, four triangles')},
+    {t:L('نقسم على أربعة','Divide by four'),b:L('وبما أن كل شكل تكرر أربع مرات، نقسم على أربعة فيبقى مربع واحد ودائرة واحدة ومثلث واحد.','Each shape was counted four times, so divide by four: one square, one circle and one triangle remain.'),vals:{},hi:[],ann:{mode:'mixedDivide'},badge:M('□ + ○ + △ = '+one)},
+    {t:L('نطرح كل معادلة من الكل','Subtract each equation from the whole'),b:L('نشيل من الكل كل معادلة، فيبقى الشكل المكرر فيها وحده محاطًا بالأخضر، وقيمته الفرق.','Remove each equation from the whole; its repeated shape remains alone, circled in green, worth the difference.'),vals:{},hi:[],ann:{mode:'mixedSubtract'},badge:''},
+    {t:L('القيم النهائية','The final values'),b:L('هذه قيم الأشكال، ونتحقق بتعويضها في المعادلات الثلاث.','These are the shape values; check them in all three equations.'),vals:{...S},hi:[],ann:{mode:'mixedDivide'},badge:M('□ = '+S.square)+(lang==='ar'?' ، ':' · ')+M('○ = '+S.circle)+(lang==='ar'?' ، ':' · ')+M('△ = '+S.triangle)},
    ]};
  }
  /* pairwise */
@@ -733,8 +962,12 @@ function renderGame(){
  app.innerHTML=headerHTML()+`
  <section class="game-head">
   <div><h2>${tp.name()}${isDaily?' · '+UI.dailyTitle():''}</h2><p>${tp.desc()}</p></div>
-  <div class="levels" role="group" aria-label="${UI.level()}">${[1,2,3].map(n=>
-   `<button class="${curLevel===n?'on':''}" onclick="startPuzzle('${curType}',${n},${isDaily})">${UI.level()} ${n}</button>`).join('')}</div>
+  <div class="levels" role="group" aria-label="${UI.level()}">${[1,2,3].map(n=>{
+   const unlocked=isDaily&&n===1||levelUnlocked(curType,n);
+   return `<button class="${curLevel===n?'on':''}${unlocked?'':' locked'}" ${unlocked?`onclick="startPuzzle('${curType}',${n},false)"`:'disabled'} title="${unlocked?'':UI.locked(3-levelSolved(curType,n-1),n-1)}">${unlocked?'':'🔒 '}${UI.level()} ${n}</button>`;
+  }).join('')}
+  ${[2,3].filter(n=>!levelUnlocked(curType,n)).map(n=>`<div class="lock-note">🔒 ${UI.level()} ${n}: ${UI.locked(3-levelSolved(curType,n-1),n-1)}</div>`).join('')}
+  </div>
  </section>
  <section class="board-panel">
   <p class="prompt">${pr.prompt}</p>
@@ -765,8 +998,10 @@ function checkAnswers(){
    counted=true;
    const stars=hintLevel===0&&mistakes===0?3:(hintLevel<=1&&mistakes<=1?2:1);
    progress.solved++;progress.stars+=stars;
-   const rec=progress.byType[curType]||{solved:0,best:0};
-   rec.solved++;rec.best=Math.max(rec.best,stars);progress.byType[curType]=rec;
+   const rec=progress.byType[curType]||{solved:0,best:0,levels:[0,0,0]};
+   if(!Array.isArray(rec.levels))rec.levels=[Math.min(3,rec.solved||0),0,0];
+   rec.solved++;rec.levels[curLevel-1]=(rec.levels[curLevel-1]||0)+1;
+   rec.best=Math.max(rec.best,stars);progress.byType[curType]=rec;
    if(isDaily)progress.daily[todayKey()]=true;
    saveProgress();
   }
