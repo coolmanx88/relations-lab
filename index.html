@@ -43,10 +43,10 @@ button{font:inherit;cursor:pointer}button:focus-visible,input:focus-visible{outl
 .ghost:disabled{opacity:.45;cursor:not-allowed}
 .game-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:34px 0 18px}
 .game-head h2{margin:0;font-size:32px}.game-head p{margin:6px 0 0;color:var(--mut);line-height:1.7}
-.levels{display:flex;gap:8px}.levels button{background:#101838;color:var(--mut);border:1px solid #33427c;border-radius:999px;padding:8px 16px;font-weight:700}
+.levels{display:flex;gap:8px;flex-wrap:wrap;max-width:100%}.levels button{background:#101838;color:var(--mut);border:1px solid #33427c;border-radius:999px;padding:8px 16px;font-weight:700}
 .levels button.on{background:var(--gold);color:#111631;border-color:var(--gold)}
 .levels button.locked{opacity:.45;cursor:not-allowed}
-.lock-note{width:100%;text-align:end;color:var(--mut);font-size:13px;margin-top:2px}
+.lock-note{flex:1 1 100%;width:100%;text-align:end;color:var(--mut);font-size:13px;margin-top:2px}
 .board-panel{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:28px 20px}
 .prompt{text-align:center;font-size:19px;line-height:1.8;margin:0 0 22px}
 .board{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 2px}
@@ -150,9 +150,65 @@ const GENERATORS={
    eqs:[square+2*circle+triangle,triangle+2*square+circle,circle+2*triangle+square],
    solution:{circle,triangle,square}};
   return{type:'pairwise',level,circle,triangle,square,ct:circle+triangle,ts:triangle+square,sc:square+circle,
-   solution:{circle,triangle,square}}}
+   solution:{circle,triangle,square}}},
+ sumdiff(level,rng){const base=ri(rng,4,14),d1=ri(rng,2,9),d2=ri(rng,2,9);
+  const circle=base,triangle=base+d1,square=base+d1+d2,total=circle+triangle+square;
+  return{type:'sumdiff',level,base,d1,d2,circle,triangle,square,total,excess:2*d1+d2,
+   solution:level===3?{square}:{circle,triangle,square}}},
+ weighted(level,rng){const x=ri(rng,5,18),y=ri(rng,3,15),a=level===1?3:level===2?4:3,b=level===1?2:level===2?3:2;
+  return{type:'weighted',level,x,y,a,b,s1:x+y,s2:a*x+b*y,solution:{x,y}}},
+ shapegroups(level,rng){const square=ri(rng,3,10),circle=ri(rng,2,9);
+  const a=3,b=2,c=level===2?6:5,d=level===2?4:3;
+  return{type:'shapegroups',level,square,circle,a,b,c,d,t1:a*square+b*circle,t2:c*square+d*circle,
+   solution:level===3?{square,circle,combo:2*square+circle}:{square,circle}}},
+ selfops(level,rng){const tri=ri(rng,4,12),B=tri*tri,total=B+1;
+  return{type:'selfops',level,tri,B,total,solution:level===3?{tri}:{A:0,B,C:1,tri}}},
+ sumdiffprod(level,rng){const primes=[29,37,41,53,61,73,89,97];const P=primes[ri(rng,0,primes.length-1)];
+  const A=(P+1)/2,B=(P-1)/2;return{type:'sumdiffprod',level,P,A,B,solution:level===3?{prod:P}:{A,B}}},
+ repdigit(level,rng){const A=ri(rng,2,8);const terms=level===1?[1,2,2,3]:level===2?[1,2,3]:[1,2,3,4];
+  const val=n=>A*(Math.pow(10,n)-1)/9;const total=terms.reduce((s,n)=>s+val(n),0);
+  return{type:'repdigit',level,A,terms,total,solution:{A}}},
+ mental(level,rng){const ans=ri(rng,3,9),k=ri(rng,6,14),f=ri(rng,3,9);
+  const num=ans*k*f,den=k*f; // num/den simplified by cancelling k? present as a*b / c form below
+  const a=ans*f,b=k,c=k*f; // a*b/c = ans
+  return{type:'mental',level,ans,k,f,a,b,c,solution:{ans}}},
+ net5(level,rng){const cells=Array.from({length:4},()=>ri(rng,1,9));const top=cells[1]+cells[2];
+  return{type:'net5',level,cells,top,s17:cells[0]+top,s21:top+cells[3],s10:cells[0]+cells[1],s13:cells[2]+cells[3],
+   solution:Object.fromEntries([...cells.map((v,i)=>['c'+i,v]),['top',top]] )}},
+ ratios(level,rng){const unit=ri(rng,3,11),r1=level===2?3:2,r2=level===2?2:3;
+  const circle=unit,square=r1*unit,triangle=r1*r2*unit,diff=triangle-circle;
+  return{type:'ratios',level,unit,r1,r2,circle,square,triangle,diff,units:r1*r2-1,
+   solution:level===3?{triangle}:{circle,square,triangle}}},
+ pairprod(level,rng){let A=ri(rng,3,9),B=ri(rng,3,9),C=ri(rng,4,12);if(B===A)B++;
+  return{type:'pairprod',level,A,B,C,ab:A*B,ac:A*C,bc:B*C,sum:A+B+C,
+   solution:level===2?{A}:{A,B,C,sum:A+B+C}}},
+ missingdigits(level,rng){let a,b;do{const a0=ri(rng,2,5),b0=ri(rng,2,4),a1=ri(rng,5,8),b1=ri(rng,1,4),a2=ri(rng,4,9),b2=ri(rng,4,9);
+   a=a0*100+a1*10+a2;b=b0*100+b1*10+b2}while(a+b>999||(a%10)+(b%10)<10||Math.floor(a/10)%10+Math.floor(b/10)%10+1<10);
+  const sum=a+b;const dig=n=>String(n).padStart(3,'0').split('').map(Number);
+  return{type:'missingdigits',level,a,b,sum,da:dig(a),db:dig(b),ds:dig(sum),
+   solution:{a0:dig(a)[0],a2:dig(a)[2],b1:dig(b)[1]}}},
+ twodigit(level,rng){const t=ri(rng,4,9),u=ri(rng,0,9),n=10*t+u,res=n-t;
+  return{type:'twodigit',level,t,u,n,res,solution:level===3?{t}:{n}}},
+ grid2(level,rng){const a=ri(rng,3,12),b=ri(rng,3,14),c=a+ri(rng,2,9),d=a;
+  return{type:'grid2',level,a,b,c,d,top:a+b,bottomDiff:Math.abs(c-d),left:a+c,right:b+d,
+   solution:{a,b,c,d}}},
+ magic(level,rng){const centre=ri(rng,10,24),step=ri(rng,2,7);
+  // classic pattern offsets
+  const off=[[-1,2,1],[-2,0,2],[3,-2,-1]]; // not used; build from parameters below
+  const x=ri(rng,2,9),y=ri(rng,2,9);
+  const g=[[centre+x,centre-x-y,centre+y],[centre-x+y,centre,centre+x-y],[centre-y,centre+x+y,centre-x]];
+  const magicSum=3*centre;
+  const given=level===1?[[0,0],[0,2],[2,1]]:level===2?[[0,1],[1,0],[2,2]]:[[0,0],[1,1],[2,1]];
+  const solution={};g.forEach((row,i)=>row.forEach((v,j)=>{if(!given.some(([a,b])=>a===i&&b===j))solution['g'+i+j]=v}));
+  if(level===3)solution.magicSum=magicSum;
+  return{type:'magic',level,g,centre,magicSum,given,solution}},
+ ratiomult(level,rng){const k=level===2?4:3,x=ri(rng,3,12),y=k*x,total2=2*y;
+  return{type:'ratiomult',level,k,x,y,total2,solution:level===3?{y}:{x,y}}},
+ owl(level,rng){const owl=ri(rng,15,45),man=ri(rng,150,195);
+  return{type:'owl',level,owl,man,sum:man+owl,diff:man-owl,
+   solution:level===2?{man}:{owl}}},
 };
-const TYPE_ORDER=['chain','network','tree','row8','consecutive','unknown','scale','pairwise'];
+const TYPE_ORDER=['chain','network','tree','row8','consecutive','unknown','scale','pairwise','sumdiff','weighted','shapegroups','selfops','sumdiffprod','repdigit','mental','net5','ratios','pairprod','missingdigits','twodigit','grid2','magic','ratiomult','owl'];
 /*GEN-END*/
 
 /* ---------- i18n ---------- */
@@ -163,7 +219,7 @@ const UI={
  tagline:()=>L('ألغاز بصرية تُحل بالفهم لا بالحفظ','Visual puzzles solved by understanding, not memorising'),
  dailyReady:()=>L('لغز اليوم جاهز','Daily puzzle ready'),
  heroTitle:()=>L('شوف العلاقة،<br>ينفتح اللغز.','See the relation,<br>the puzzle opens.'),
- heroBody:()=>L('ثمانية أنواع فريدة في هذه النسخة، وكل نوع يعلّمك طريقة تفكير: تجميع، إلغاء، استبدال، ونقطة مفتاح. ألغاز تتولد بلا توقف، وحلّها وحيد دائمًا.','Eight unique types in this edition, each teaching a way of thinking: grouping, cancelling, substitution and the key point. Puzzles generated without stopping, always with a unique solution.'),
+ heroBody:()=>L('أربعة وعشرون نوعًا فريدًا في هذه النسخة، وكل نوع يعلّمك طريقة تفكير: تجميع، إلغاء، استبدال، ونقطة مفتاح. ألغاز تتولد بلا توقف، وحلّها وحيد دائمًا.','Twenty-four unique types in this edition, each teaching a way of thinking: grouping, cancelling, substitution and the key point. Puzzles generated without stopping, always with a unique solution.'),
  solved:()=>L('لغز محلول','puzzles solved'), stars:()=>L('نجمة','stars'), typesDone:()=>L('نوع بدأته','types started'),
  dailyTitle:()=>L('لغز اليوم','Daily puzzle'),
  dailyBody:()=>L('نفس اللغز لكل اللاعبين اليوم. حلّه واجمع نجمتك اليومية.','The same puzzle for everyone today. Solve it and collect your daily star.'),
@@ -199,6 +255,22 @@ const TYPES={
   desc:()=>L('نحذف المتساوي من الكفتين، فيبقى وزن الكرة وحده.','Remove what is equal from both pans, and the ball weight stands alone.')},
  pairwise:{icon:'□',color:'#f5c542',name:()=>L('مجاميع الأشكال الزوجية','Pairwise shape sums'),
   desc:()=>L('نجمع المجاميع الثلاثة، كل شكل ظهر مرتين، ثم نطرح كل زوج.','Add the three pair sums — each shape appears twice — then subtract each pair.')},
+ sumdiff:{icon:'▤',color:'#35d3e8',name:()=>L('المجموع والفروق','Sum and differences'),desc:()=>L('قاعدة واحدة وزيادات فوقها. نحذف الزيادات ونقسم الباقي.','One base with extras above it. Remove the extras and divide what remains.')},
+ weighted:{icon:'⚖',color:'#f472b6',name:()=>L('المجموعان بأوزان','Two weighted sums'),desc:()=>L('نطرح المعادلة الأولى من الثانية حتى يلغي مجهول نفسه.','Subtract the first equation from the second until one unknown cancels.')},
+ shapegroups:{icon:'□○',color:'#34d38c',name:()=>L('مجموعتا الأشكال','Two shape groups'),desc:()=>L('طرح متتابع بين المجموعتين حتى يبقى مربع واحد.','Subtract the groups step by step until one square remains.')},
+ selfops:{icon:'△',color:'#f5c542',name:()=>L('المثلث مع نفسه','Triangle with itself'),desc:()=>L('طرح العدد من نفسه صفر، وقسمته على نفسه واحد.','A number minus itself is zero; divided by itself is one.')},
+ sumdiffprod:{icon:'×',color:'#35d3e8',name:()=>L('المجموع في الفرق','Sum times difference'),desc:()=>L('العدد الأولي عاملاه واحد ونفسه، فالمجموع والفرق معلومان.','A prime factors as one times itself, fixing sum and difference.')},
+ repdigit:{icon:'A',color:'#f472b6',name:()=>L('الرقم المكرر','Repeated digit'),desc:()=>L('قيمة موضعية وآحاد واستبعاد، حتى يبقى رقم واحد ممكن.','Place value, units and exclusion leave one possible digit.')},
+ mental:{icon:'÷',color:'#34d38c',name:()=>L('اختصار العوامل','Cancelling factors'),desc:()=>L('نحلل فوق وتحت بنفس الشكل ونختصر قبل الحساب.','Factor top and bottom the same way and cancel before computing.')},
+ net5:{icon:'⌗',color:'#f5c542',name:()=>L('شبكة المربعات الخمسة','Five-square network'),desc:()=>L('نحذف الجزء المشترك بين مجموعين فيظهر مربع أوسط.','Delete the common part of two sums and a middle square appears.')},
+ ratios:{icon:'∶',color:'#35d3e8',name:()=>L('نسب القسمة والفرق','Division ratios'),desc:()=>L('نحوّل الأشكال إلى وحدات، والفرق يثبّت قيمة الوحدة.','Turn shapes into units; the difference fixes one unit.')},
+ pairprod:{icon:'▦',color:'#f472b6',name:()=>L('حواصل الضرب الزوجية','Pairwise products'),desc:()=>L('الحواصل مساحات داخل مربع واحد، نكمله قطعة قطعة.','The products are areas inside one square, completed piece by piece.')},
+ missingdigits:{icon:'?',color:'#34d38c',name:()=>L('أرقام مفقودة عموديًا','Missing digits'),desc:()=>L('نقطة المفتاح في العشرات، والترحيل يفرض كل خانة.','The key point is the tens column; carries force every digit.')},
+ twodigit:{icon:'65',color:'#f5c542',name:()=>L('العدد وعشراته','Number and its tens'),desc:()=>L('نحصر رقم العشرات أولًا، فيتحدد العدد كله.','Bound the tens digit first and the whole number follows.')},
+ grid2:{icon:'⊞',color:'#35d3e8',name:()=>L('شبكة الصفوف والأعمدة','Rows and columns'),desc:()=>L('مجموعان متساويان يشتركان في خانة، فنلغيها.','Two equal sums share a cell; cancel it.')},
+ magic:{icon:'✦',color:'#f472b6',name:()=>L('المربع السحري','Magic square'),desc:()=>L('نقارن خطوطًا متساوية ونلغي الخانة المشتركة.','Compare equal lines and cancel the shared cell.')},
+ ratiomult:{icon:'x:y',color:'#34d38c',name:()=>L('النسبة من المضاعفات','Ratio from multiples'),desc:()=>L('من المضاعف نوجد الأكبر، ثم الأصغر، ثم نبسّط.','From the multiple find the larger, then the smaller, then simplify.')},
+ owl:{icon:'🦉',color:'#f5c542',name:()=>L('طول البومة','The owl height'),desc:()=>L('الفرق بين الصورتين بومتان، لأنها زادت هنا ونقصت هناك.','The difference between the pictures is two owls.')},
 };
 
 /* ---------- state ---------- */
@@ -592,6 +664,111 @@ function boardHTML(p,vals,hi,ann,play){
   if(ann.count){[['square','□'],['circle','○'],['triangle','△']].forEach(([k,g],i)=>{s+=chip((612),76+i*118,g+' ×2',COL.gold)})}
   return svgWrap(400,s,'pairwise');
  }
+ if(p.lines||ann.lines){
+  const lines=ann.lines||p.lines;let s='';const seen={};
+  lines.forEach((line,r)=>{
+   const y=84+r*112;
+   const widths=line.map(tok=>Array.isArray(tok)?(line.length>7?66:92):Math.max(34,String(tok).length*19+16));
+   let x=340-widths.reduce((a,b)=>a+b,0)/2;
+   line.forEach((tok,i)=>{
+    const w=widths[i],cx=x+w/2;
+    if(Array.isArray(tok)){
+     const kind=tok[0],id=tok[1];
+     const first=play&&id&&!seen[id];if(id)seen[id]=true;
+     s+=shapeSVG(kind,cx,y,line.length>7?29:40,'',false,first?id:null,play&&id&&!first?id:null);
+     if(!play&&id&&vals[id]!=null&&vals[id]!=='')s+=txt(cx,y+9,vals[id],kind==='circle'?COL.cy:kind==='square'?COL.gold:COL.pink,24);
+     if(tok[2])s+=txt(cx,y-58,tok[2],COL.gold,20);
+    }else s+=txt(cx,y+11,tok,/^[0-9]/.test(String(tok))?COL.gold:COL.txt,String(tok).length>8?26:32);
+    x+=w;
+   });
+  });
+  return svgWrap(84+lines.length*112,s,p.type);
+ }
+ if(p.grid||ann.grid){
+  const rows=ann.grid||p.grid;let s='';
+  const cols=Math.max(...rows.map(r=>r.length));
+  const cw=cols>=4?92:104,ch=92,x0=340-cols*cw/2,y0=64;
+  rows.forEach((row,r)=>row.forEach((cell,c)=>{
+   if(cell==null)return;
+   const x=x0+c*cw,y=y0+r*ch;
+   const given=cell.given,hiC=cell.hi;
+   s+=`<rect x="${x+5}" y="${y+5}" width="${cw-10}" height="${ch-10}" rx="14" fill="${hiC?'rgba(244,114,182,.12)':COL.panel}" stroke="${hiC?COL.pink:given?'#5b6ca8':COL.gold}" stroke-width="${hiC?4:3}"/>`;
+   if(play&&cell.id)s+=inputFO(x+12,y+22,cw-24,48,cell.id,inputs[cell.id],inputCls(cell.id),28);
+   else{
+    const v=cell.id&&vals[cell.id]!=null&&vals[cell.id]!==''?vals[cell.id]:cell.v;
+    if(v!=null&&v!=='')s+=txt(x+cw/2,y+ch/2+11,v,hiC?COL.pink:COL.txt,32);
+    else if(cell.mark)s+=txt(x+cw/2,y+ch/2+11,cell.mark,COL.mut,30);
+   }
+  }));
+  if(ann.gridLabels)ann.gridLabels.forEach(([x,y,t])=>{s+=chip(x,y,t,COL.gold)});
+  return svgWrap(y0+rows.length*ch+44,s,p.type);
+ }
+ if(p.type==='net5'){
+  const xs=[150,270,390,510],y=330;let s='';
+  const apex=(x1,x2,yy,label,up)=>{
+   const mx=(x1+x2)/2;
+   s+=lineTo(x1,up?y-42:y+42,mx,yy,0,0,COL.cy,3)+lineTo(x2,up?y-42:y+42,mx,yy,0,0,COL.cy,3);
+   s+=chip(mx,yy+(up?-30:34),label,COL.cy);
+  };
+  // top sums connect end cell to top square; bottom pair sums
+  s+=lineTo(xs[0],y-42,250,120,0,0,COL.cy,3)+lineTo(340-46,205,250,120,0,0,COL.cy,3)+chip(250,88,String(p.s17),COL.cy);
+  s+=lineTo(340+46,205,430,120,0,0,COL.cy,3)+lineTo(xs[3],y-42,430,120,0,0,COL.cy,3)+chip(430,88,String(p.s21),COL.cy);
+  apex(xs[0],xs[1],y+96,String(p.s10),false);apex(xs[2],xs[3],y+96,String(p.s13),false);
+  s+=lineTo(xs[1],y-42,326,252,0,0,COL.line,3)+lineTo(xs[2],y-42,354,252,0,0,COL.line,3);
+  const box=(x,yy,id,v,hiC)=>{
+   s+=`<rect x="${x-44}" y="${yy-44}" width="88" height="88" rx="14" fill="${hiC?'rgba(244,114,182,.12)':COL.panel}" stroke="${hiC?COL.pink:COL.gold}" stroke-width="${hiC?4:3}"/>`;
+   if(play)s+=inputFO(x-38,yy-24,76,48,id,inputs[id],inputCls(id),28);
+   else{const vv=vals[id]!=null&&vals[id]!==''?vals[id]:v;if(vv!=null&&vv!=='')s+=txt(x,yy+11,vv,hiC?COL.pink:COL.txt,30)}
+  };
+  box(340,208,'top',null,hi.includes('top'));
+  xs.forEach((x,i)=>box(x,y,'c'+i,null,hi.includes('c'+i)));
+  return svgWrap(520,s,'five square network');
+ }
+ if(p.type==='pairprod'){
+  const stage=ann.stage||0;let s='';
+  const X=170,Y=70,S=340;
+  s+=`<rect x="${X}" y="${Y}" width="${S}" height="${S}" fill="none" stroke="${COL.txt}" stroke-width="3"/>`;
+  const fx=X+S*p.B/p.C, fy=Y+S*p.A/p.C;
+  const rect=(x,y,w,h,col,label)=>{
+   s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}33" stroke="${col}" stroke-width="3"/>`;
+   if(label)s+=txt(x+w/2,y+h/2+9,label,col,26);
+  };
+  if(stage>=1)rect(X,Y,fx-X,fy-Y,COL.cy,String(p.ab));
+  if(stage>=2)rect(X,fy,fx-X,Y+S-fy,COL.pink,String(p.B*(p.C-p.A)));
+  if(stage>=3)rect(fx,Y,X+S-fx,fy-Y,COL.gold,String(p.A*(p.C-p.B)));
+  if(stage>=4){const miss=(p.C-p.A)*(p.C-p.B);rect(fx,fy,X+S-fx,Y+S-fy,COL.green,String(miss))}
+  s+=txt(X+S/2,Y-24,'C',COL.txt,28)+txt(X-30,Y+S/2,'C',COL.txt,28);
+  if(play)s+=txt(340,462,`AB = ${p.ab} , AC = ${p.ac} , BC = ${p.bc}`,COL.gold,28);
+  return svgWrap(play?500:452,s,'pairwise products area');
+ }
+ if(p.type==='owl'){
+  const stage=ann.stage||0;let s='';
+  const man=(cx,base,h,gold)=>{
+   s+=`<circle cx="${cx}" cy="${base-h+26}" r="24" fill="none" stroke="${COL.txt}" stroke-width="5"/>`;
+   s+=`<line x1="${cx}" y1="${base-h+50}" x2="${cx}" y2="${base-70}" stroke="${COL.txt}" stroke-width="6"/>`;
+   s+=`<line x1="${cx}" y1="${base-h+78}" x2="${cx-42}" y2="${base-h+128}" stroke="${COL.txt}" stroke-width="5"/>`;
+   s+=`<line x1="${cx}" y1="${base-h+78}" x2="${cx+42}" y2="${base-h+128}" stroke="${COL.txt}" stroke-width="5"/>`;
+   s+=`<line x1="${cx}" y1="${base-70}" x2="${cx-34}" y2="${base}" stroke="${COL.txt}" stroke-width="6"/>`;
+   s+=`<line x1="${cx}" y1="${base-70}" x2="${cx+34}" y2="${base}" stroke="${COL.txt}" stroke-width="6"/>`;
+  };
+  const owl=(cx,cy,col)=>{
+   s+=`<ellipse cx="${cx}" cy="${cy}" rx="34" ry="40" fill="${col}33" stroke="${col}" stroke-width="4"/>`;
+   s+=`<circle cx="${cx-13}" cy="${cy-12}" r="9" fill="none" stroke="${col}" stroke-width="3"/><circle cx="${cx+13}" cy="${cy-12}" r="9" fill="none" stroke="${col}" stroke-width="3"/>`;
+   s+=`<polygon points="${cx-7},${cy+2} ${cx+7},${cy+2} ${cx},${cy+14}" fill="${col}"/>`;
+  };
+  const base=420;
+  s+=`<line x1="60" y1="${base}" x2="620" y2="${base}" stroke="${COL.line}" stroke-width="4"/>`;
+  man(200,base,250);owl(200,base-250-34,COL.gold);
+  man(480,base,250);owl(575,base-38,COL.pink);
+  s+=lineTo(110,base,110,base-250-68,0,0,COL.gold,3)+chip(110,base-250-96,String(p.sum),COL.gold);
+  s+=lineTo(390,base,390,base-250,0,0,COL.cy,3)+chip(390,base-282,String(p.diff),COL.cy);
+  if(stage>=1)s+=txt(340,478,`${p.sum} − ${p.diff} = ${2*p.owl}`,COL.pink,30);
+  if(play){
+   s+=inputFO(300,448,80,48,p.level===2?'man':'owl',inputs[p.level===2?'man':'owl'],inputCls(p.level===2?'man':'owl'),26);
+   return svgWrap(520,s,'owl pictures');
+  }
+  return svgWrap(stage>=1?512:452,s,'owl pictures');
+ }
  return '';
 }
 function scaleSVG(p,vals,ann,play){
@@ -671,8 +848,240 @@ function setInput(id,v){
 }
 
 /* ---------- puzzle presentation: fields, prompt, hints, scenes ---------- */
+function presentNew(p){
+ const S=p.solution;
+ const F=(id,ar,en)=>({id,label:L(ar,en)});
+ const SC=(tar,ten,bar,ben,badge,ann,vals)=>({t:L(tar,ten),b:L(bar,ben),badge:badge||'',ann:ann||{},vals:vals||{},hi:[]});
+ const sq=['square','square'],ci=['circle','circle'],tr=['triangle','triangle'];
+ if(p.type==='sumdiff'){
+  p.lines=[[tr,'+',sq,'+',ci,'=',p.total],[sq,'−',tr,'=',p.d2],[tr,'−',ci,'=',p.d1]];
+  return{fields:p.level===3?[F('square','المربع','Square')]:[F('circle','الدائرة','Circle'),F('triangle','المثلث','Triangle'),F('square','المربع','Square')],
+   prompt:L('مجموع الأشكال الثلاثة معلوم، والفروق بينها معلومة. أوجد قيمها.','The three shapes total is known, and so are the gaps between them. Find their values.'),
+   hints:[L('خذ أصغر شكل قاعدة.','Take the smallest shape as the base.'),L('عبّر عن الباقي قاعدة وزيادة.','Write the others as base plus an extra.'),L('احذف الزيادات من المجموع واقسم الباقي على ثلاثة.','Remove the extras from the total and divide what remains by three.')],
+   scenes:[
+    SC('القاعدة','The base','الدائرة هي الأصغر، فهي القاعدة. المثلث قاعدة وزيادة، والمربع قاعدة وزيادتان.','The circle is smallest, so it is the base. The triangle is base plus an extra; the square is base plus two extras.',M('△ = ○ + '+p.d1)+' · '+M('□ = ○ + '+(p.d1+p.d2))),
+    SC('نحذف الزيادات','Remove the extras',`الزيادات كلها ${p.excess}. نحذفها من المجموع ${p.total} فيبقى ثلاث قواعد متساوية.` ,`All extras total ${p.excess}. Remove them from ${p.total}; three equal bases remain.`,M(p.total+' − '+p.excess+' = '+(3*p.base))),
+    SC('نقسم على ثلاثة','Divide by three','وبما أن الباقي ثلاث قواعد متساوية، نقسم على ثلاثة فتطلع القاعدة.','The remainder is three equal bases, so divide by three to get the base.',M((3*p.base)+' ÷ 3 = '+p.base),{lines:[[ci,'=',p.base]]},{circle:p.circle}),
+    SC('نضيف الزيادات','Add the extras back','نضيف كل زيادة لقاعدتها فيطلع المثلث والمربع.','Add each extra back to its base to get the triangle and square.',M(p.base+' + '+p.d1+' = '+p.triangle)+' · '+M(p.triangle+' + '+p.d2+' = '+p.square),{},{circle:p.circle,triangle:p.triangle,square:p.square}),
+    SC('نتحقق','Check','مجموع القيم الثلاث يطابق المعلوم.','The three values add to the given total.',M(p.circle+' + '+p.triangle+' + '+p.square+' = '+p.total),{},{...S,circle:p.circle,triangle:p.triangle,square:p.square}),
+   ]};
+ }
+ if(p.type==='weighted'){
+  p.lines=[['x','+','y','=',p.s1],[p.a+'x','+',''+p.b+'y','=',p.s2]];
+  const after=p.s2-b0(p)*p.s1;
+  function b0(q){return q.b}
+  return{fields:[F('x','قيمة x','Value of x'),F('y','قيمة y','Value of y')],
+   prompt:L('معادلتان بمجهولين. أوجد x وy.','Two equations, two unknowns. Find x and y.'),
+   hints:[L('انظر لمعامل y في المعادلتين.','Look at the y coefficient in both equations.'),L(`اطرح المعادلة الأولى من الثانية ${p.b===2?'مرتين':'ثلاث مرات'}.`,`Subtract the first equation from the second ${p.b} times.`),L('يبقى x وحده، ثم عوّض في الأولى.','x remains alone; then substitute into the first.')],
+   scenes:[
+    SC('المعادلتان','The equations','الأولى مجموع بسيط، والثانية نفس المجهولين بأوزان.','The first is a plain sum; the second weights the same unknowns.',M('x + y = '+p.s1)),
+    SC('نطرح الأولى من الثانية','Subtract the first from the second',`نطرح المعادلة الأولى من الثانية ${p.b===2?'مرتين':'ثلاث مرات'}، فيلغي y نفسه.` ,`Subtract the first equation from the second ${p.b} times, and y cancels itself.`,M(p.s2+' − '+p.b+' × '+p.s1+' = '+after),{lines:[[p.a+'x','+',''+p.b+'y','=',p.s2],['−',p.b+' × ( x + y )','=',p.b*p.s1]]}),
+    SC('يبقى x','x remains','اللي يبقى هو x مضروبًا في الفرق بين المعاملين، فنقسم عليه.','What remains is x times the coefficient gap, so divide by it.',M((p.a-p.b)+'x = '+after)+' · '+M('x = '+p.x),{lines:[['x','=',p.x]]}),
+    SC('نعوّض في الأولى','Substitute into the first','نعوّض قيمة x في المعادلة الأولى فيطلع y.','Put x into the first equation to get y.',M(p.s1+' − '+p.x+' = '+p.y),{lines:[['y','=',p.y]]}),
+    SC('نتحقق','Check','نعوّض في المعادلة الثانية ونتأكد.','Check both values in the second equation.',M(p.a+' × '+p.x+' + '+p.b+' × '+p.y+' = '+p.s2)),
+   ]};
+ }
+ if(p.type==='shapegroups'){
+  const grp=(n,kind)=>Array.from({length:n},()=>[kind,kind]);
+  p.lines=[[...grp(p.a,'square'),...grp(p.b,'circle'),'=',p.t1],[...grp(p.c,'square'),...grp(p.d,'circle'),'=',p.t2]];
+  const dSq=p.c-p.a,dCi=p.d-p.b,mid=p.t2-p.t1;
+  return{fields:p.level===3?[F('square','المربع','Square'),F('circle','الدائرة','Circle'),F('combo','مربعان ودائرة','Two squares and a circle')]:[F('square','المربع','Square'),F('circle','الدائرة','Circle')],
+   prompt:L('مجموعتا أشكال، كل مجموعة مجموعها معلوم. أوجد قيمة المربع والدائرة.','Two shape groups with known totals. Find the square and circle.'),
+   hints:[L('اطرح المجموعة الأولى من الثانية.','Subtract the first group from the second.'),L('اطرح الناتج الجديد من الأولى.','Subtract the new result from the first group.'),L('كرر الطرح حتى يبقى مربع واحد.','Keep subtracting until one square remains.')],
+   scenes:[
+    SC('المجموعتان','The two groups','كل مجموعة أشكال مجموعها معلوم، والشكل نفسه له القيمة نفسها.','Each group total is known, and the same shape has the same value.',M(p.a+'□ + '+p.b+'○ = '+p.t1)),
+    SC('نخصم الأولى من الثانية','Subtract first from second','نخصم المجموعة الأولى من الثانية، فيروح المشترك ويبقى الفرق.','Subtract the first group from the second; the common part goes and the difference remains.',M(p.t2+' − '+p.t1+' = '+mid),{lines:[[...grp(dSq,'square'),...grp(dCi,'circle'),'=',mid]]}),
+    SC('نخصم الجديد من الأولى','Subtract the new from the first','نخصم المعادلة الجديدة من الأولى، فيصغر الفرق أكثر.','Subtract the new equation from the first; the difference shrinks further.',M(p.t1+' − '+mid+' = '+(p.t1-mid)),{lines:[[...grp(p.a-dSq,'square'),...grp(p.b-dCi,'circle'),'=',p.t1-mid]]}),
+    SC('الناتج مربع','The result is one square','نخصم مرة أخيرة، والناتج من المعادلة الأخيرة مربع واحد فقط.','Subtract once more: the result of the last equation is a single square.',M('□ = '+p.square),{lines:[[sq,'=',p.square]]},{square:p.square}),
+    SC('قيمة الدائرة','The circle value','نعوّض قيمة المربع في المجموعة الأولى فيطلع مجموع الدوائر، ونقسم على عددها.','Put the square into the first group; divide the circles total by their count.',M('○ = '+p.circle),{},{square:p.square,circle:p.circle}),
+    SC('نتحقق','Check','نعوّض القيمتين في المجموعتين.','Check both values in both groups.',M(p.c+' × '+p.square+' + '+p.d+' × '+p.circle+' = '+p.t2),{},{square:p.square,circle:p.circle}),
+   ]};
+ }
+ if(p.type==='selfops'){
+  p.lines=[[tr,'−',tr,'=','A'],[tr,'×',tr,'=','B'],[tr,'÷',tr,'=','C'],['A + B + C','=',p.total]];
+  return{fields:p.level===3?[F('tri','قيمة المثلث','Triangle value')]:[F('A','قيمة A','Value of A'),F('B','قيمة B','Value of B'),F('C','قيمة C','Value of C'),F('tri','قيمة المثلث','Triangle value')],
+   prompt:L('المثلث عدد واحد. أوجد A وB وC وقيمة المثلث.','The triangle is one number. Find A, B, C and the triangle.'),
+   hints:[L('عدد ناقص نفسه كم؟','What is a number minus itself?'),L('وعدد مقسوم على نفسه كم؟','And a number divided by itself?'),L('اعزل B أولًا قبل التعويض.','Isolate B first, before substituting.')],
+   scenes:[
+    SC('A معلومة بالمنطق','A by logic','أي عدد نطرحه من نفسه يبقى صفر، مهما كان العدد. فـA صفر.','Any number minus itself leaves zero, whatever the number. So A is zero.',M('A = 0')),
+    SC('C معلومة بالمنطق','C by logic','وأي عدد نقسمه على نفسه يطلع واحد. فـC واحد.','Any number divided by itself gives one. So C is one.',M('C = 1')),
+    SC('نعزل B','Isolate B','قبل التعويض نعزل B وحدها في طرف.','Before substituting, isolate B alone on one side.',M('B = '+p.total+' − A − C')),
+    SC('نعوّض','Substitute','الآن نعوّض قيمتي A وC.','Now substitute the values of A and C.',M('B = '+p.total+' − 0 − 1 = '+p.B)),
+    SC('قيمة المثلث','The triangle','B هي المثلث في نفسه، فالمثلث هو العدد اللي مربعه B.','B is the triangle times itself, so the triangle is the number whose square is B.',M('△ × △ = '+p.B)+' · '+M('△ = '+p.tri)),
+   ]};
+ }
+ if(p.type==='sumdiffprod'){
+  p.lines=[['( A + B ) × ( A − B )','=',p.P]];
+  return{fields:p.level===3?[F('prod','حاصل الضرب','The product')]:[F('A','قيمة A','Value of A'),F('B','قيمة B','Value of B')],
+   prompt:L('A وB عددان طبيعيان. أوجدهما.','A and B are natural numbers. Find them.'),
+   hints:[L('انظر للعدد اللي على اليمين: هل له عوامل؟','Look at the number on the right: does it factor?'),L('العدد الأولي عاملاه واحد ونفسه.','A prime factors only as one times itself.'),L('المجموع هو الكبير والفرق هو الواحد.','The sum is the large factor, the difference is one.')],
+   scenes:[
+    SC('العدد أولي','The number is prime',`${p.P} عدد أولي، فلا يتحلل إلا إلى واحد في نفسه.` ,`${p.P} is prime, so it factors only as one times itself.`,M(p.P+' = 1 × '+p.P)),
+    SC('المجموع والفرق','Sum and difference','المجموع أكبر من الفرق دائمًا، فالمجموع هو العدد كله والفرق واحد.','The sum is always larger than the difference, so the sum is the whole number and the difference is one.',M('A + B = '+p.P)+' · '+M('A − B = 1')),
+    SC('نجمع المعادلتين','Add the equations','بجمعهما يروح B ويبقى ضعف A.','Adding them removes B and leaves twice A.',M('2A = '+(p.P+1))),
+    SC('قيمتا A وB','A and B','نقسم على اثنين فيطلع A، ونطرحه من المجموع فيطلع B.','Divide by two for A; subtract it from the sum for B.',M('A = '+p.A)+' · '+M('B = '+p.B)),
+    SC('نتحقق','Check','المجموع في الفرق يطابق المعلوم.','Sum times difference matches the given number.',M((p.A+p.B)+' × '+(p.A-p.B)+' = '+p.P)),
+   ]};
+ }
+ if(p.type==='repdigit'){
+  const termStr=n=>'A'.repeat(n);
+  p.lines=[p.terms.map(termStr).join(' + '),'=',p.total];
+  p.lines=[p.terms.flatMap((n,i)=>i?['+',termStr(n)]:[termStr(n)]).concat(['=',p.total])];
+  const units=p.terms.length;
+  return{fields:[F('A','قيمة الرقم A','Digit A')],
+   prompt:L('A رقم واحد يتكرر في كل حد. أوجده.','A is one digit repeated in every term. Find it.'),
+   hints:[L('رتّب الحدود بقيمتها الموضعية.','Lay the terms out by place value.'),L('انظر لخانة الآحاد وحدها.','Look at the units column alone.'),L('استبعد ما يجعل أكبر حد أكبر من المجموع كله.','Exclude any digit making the largest term exceed the whole total.')],
+   scenes:[
+    SC('القيمة الموضعية','Place value','كل حد هو الرقم نفسه مكررًا، وقيمته تكبر بمنزلته.','Each term repeats the same digit, growing by place value.',M(p.terms.map(termStr).join(' + '))),
+    SC('خانة الآحاد','The units column',`A يظهر في الآحاد ${units} مرات، وحاصلها ينتهي برقم آحاد المجموع، فـA زوجي.` ,`A appears ${units} times in the units, ending in the total units digit, so A is even.`,M(units+' × A')),
+    SC('نستبعد الكبير','Exclude the too-large','لو كان A ثمانية، أكبر حد وحده أكبر من المجموع كله، فهو مستبعد.','If A were eight, the largest term alone would exceed the whole total, so it is excluded.',M('888 > '+p.total)),
+    SC('الرقم الباقي','The remaining digit','يبقى رقم واحد يحقق الآحاد والمجموع معًا.','One digit remains that fits both the units and the total.',M('A = '+p.A)),
+    SC('نتحقق','Check','نعوّض الرقم في كل حد ونجمع.','Put the digit into every term and add.',M(p.terms.map(n=>String(p.A).repeat(n)).join(' + ')+' = '+p.total)),
+   ]};
+ }
+ if(p.type==='mental'){
+  p.lines=[[p.a+' × '+p.b,'÷',p.c,'=','?']];
+  return{fields:[F('ans','الناتج','Result')],
+   prompt:L('احسب ذهنيًا بلا آلة، بالاختصار قبل الضرب.','Compute mentally, cancelling before multiplying.'),
+   hints:[L('حلّل الأعداد فوق وتحت.','Factor the numbers above and below.'),L('ابحث عن عامل مشترك فوق وتحت.','Look for a common factor above and below.'),L('اختصر المشترك ثم احسب الباقي الصغير.','Cancel the common factor, then compute the small remainder.')],
+   scenes:[
+    SC('نحلل بنفس الشكل','Factor the same way',`نحلل ${p.a} إلى ${p.ans} في ${p.f}، ونحلل ${p.c} إلى ${p.k} في ${p.f}.` ,`Factor ${p.a} as ${p.ans} times ${p.f}, and ${p.c} as ${p.k} times ${p.f}.`,M(p.a+' = '+p.ans+' × '+p.f)+' · '+M(p.c+' = '+p.k+' × '+p.f)),
+    SC('المشترك فوق وتحت','Common above and below',`العامل ${p.f} موجود فوق وتحت، و${p.k} موجود فوق وتحت أيضًا.` ,`The factor ${p.f} is above and below, and so is ${p.k}.`,M(p.ans+' × '+p.f+' × '+p.k+' ÷ ('+p.k+' × '+p.f+')')),
+    SC('نختصر','Cancel','نختصر العوامل المشتركة قبل أي ضرب كبير.','Cancel the common factors before any big multiplication.',M(p.f+' ÷ '+p.f+' = 1')+' · '+M(p.k+' ÷ '+p.k+' = 1')),
+    SC('الباقي','What remains','يبقى العدد الصغير وحده، وهو الناتج.','The small number remains alone: that is the result.',M('= '+p.ans)),
+   ]};
+ }
+ if(p.type==='net5'){
+  const mid1=p.s21-p.s13,mid2=p.s17-p.s10;
+  return{fields:[F('c0','المربع الأول','First box'),F('c1','المربع الثاني','Second box'),F('c2','المربع الثالث','Third box'),F('c3','المربع الرابع','Fourth box'),F('top','المربع العلوي','Top box')],
+   prompt:L('المربع العلوي مجموع المربعين الأوسطين، وكل عدد عند طرف خطين مجموع ما يتصل به. املأ المربعات.','The top box is the sum of the two middle boxes; each number at the end of two lines is the sum of what it connects. Fill the boxes.'),
+   hints:[L('قارن مجموعًا علويًا بمجموع سفلي يشتركان في جزء.','Compare a top sum with a bottom sum sharing a part.'),L('احذف الجزء المشترك بينهما.','Delete the common part between them.'),L('يظهر مربع أوسط، وكرر للجهة الثانية.','A middle box appears; repeat on the other side.')],
+   scenes:[
+    SC('نحذف المشترك يمينًا','Delete the common part, right',`المجموع العلوي ${p.s21} والسفلي ${p.s13} يشتركان في جزء، نحذفه فيبقى المربع الأوسط.` ,`The top sum ${p.s21} and bottom sum ${p.s13} share a part; delete it and the middle box remains.`,M(p.s21+' − '+p.s13+' = '+mid1),{},{c1:mid1}),
+    SC('نحذف المشترك يسارًا','Delete the common part, left',`بنفس العملية في الجهة الثانية: ${p.s17} ناقص ${p.s10}.` ,`The same step on the other side: ${p.s17} minus ${p.s10}.`,M(p.s17+' − '+p.s10+' = '+mid2),{},{c1:mid1,c2:mid2}),
+    SC('المربع العلوي','The top box','العلوي مجموع الأوسطين اللي طلعوا.','The top box is the sum of the two middle boxes we found.',M(mid1+' + '+mid2+' = '+p.top),{},{c1:mid1,c2:mid2,top:p.top}),
+    SC('الطرفان','The ends','كل طرف هو مجموع زوجته السفلية ناقص جاره الأوسط.','Each end is its bottom pair sum minus its middle neighbour.',M(p.s10+' − '+mid1+' = '+p.cells[0])+' · '+M(p.s13+' − '+mid2+' = '+p.cells[3]),{},{...S}),
+    SC('نتحقق','Check','المجاميع العلوية تربط الطرفين بالعلوي كما في الرسم.','The top sums link the ends to the top box as drawn.',M(p.cells[0]+' + '+p.top+' = '+p.s17)+' · '+M(p.top+' + '+p.cells[3]+' = '+p.s21),{},{...S}),
+   ]};
+ }
+ if(p.type==='ratios'){
+  p.lines=[[sq,'÷',ci,'=',p.r1],[tr,'÷',sq,'=',p.r2],[tr,'−',ci,'=',p.diff]];
+  return{fields:p.level===3?[F('triangle','المثلث','Triangle')]:[F('circle','الدائرة','Circle'),F('square','المربع','Square'),F('triangle','المثلث','Triangle')],
+   prompt:L('نسب قسمة بين الأشكال وفرق معلوم. أوجد قيم الأشكال.','Division ratios between shapes and a known difference. Find the values.'),
+   hints:[L('اجعل الدائرة وحدة واحدة.','Make the circle one unit.'),L('عبّر عن المربع والمثلث بوحدات.','Write the square and triangle in units.'),L('الفرق بين المثلث والدائرة عدد من الوحدات.','The triangle-circle difference is a number of units.')],
+   scenes:[
+    SC('الدائرة وحدة','Circle as one unit','نجعل الدائرة وحدة واحدة، فالمربع وحدتان بقدر النسبة.','Make the circle one unit; the square is as many units as the ratio.',M('○ = 1')+' · '+M('□ = '+p.r1)),
+    SC('المثلث بوحدات','Triangle in units','والمثلث مضاعف المربع بالنسبة الثانية، فيصير وحدات أكثر.','The triangle multiplies the square by the second ratio, becoming more units.',M('△ = '+(p.r1*p.r2))),
+    SC('ننظر إلى الفرق','Look at the difference','الفرق بين المثلث والدائرة هو المسافة الباقية بينهما بالوحدات.','The difference between triangle and circle is the remaining distance in units.',M((p.r1*p.r2)+' − 1 = '+p.units)),
+    SC('المسافة الباقية','The remaining distance',`المسافة الباقية ${p.units} وحدات، وهي تساوي الفرق المعلوم ${p.diff}.` ,`The remaining distance is ${p.units} units, equal to the known difference ${p.diff}.`,M(p.units+' × ? = '+p.diff)),
+    SC('قيمة الوحدة','One unit','نقسم الفرق على عدد الوحدات فتطلع الوحدة، وهي الدائرة.','Divide the difference by the units to get one unit: the circle.',M(p.diff+' ÷ '+p.units+' = '+p.unit)),
+    SC('بقية الأشكال','The other shapes','نضرب الوحدة في النسب فيطلع المربع والمثلث.','Multiply the unit by the ratios for the square and triangle.',M('□ = '+p.square)+' · '+M('△ = '+p.triangle),{},{circle:p.circle,square:p.square,triangle:p.triangle}),
+   ]};
+ }
+ if(p.type==='pairprod'){
+  const miss=(p.C-p.A)*(p.C-p.B);
+  return{fields:p.level===2?[F('A','قيمة A','Value of A')]:[F('A','قيمة A','Value of A'),F('B','قيمة B','Value of B'),F('C','قيمة C','Value of C'),F('sum','المجموع A+B+C','Sum A+B+C')],
+   prompt:L('حواصل ضرب كل زوج معلومة. أوجد الأعداد ومجموعها.','Each pair product is known. Find the numbers and their sum.'),
+   hints:[L('مثّل الحواصل مساحات داخل مربع ضلعه C.','Draw the products as areas inside a square of side C.'),L('ارسم AB أولًا، ثم مدّه إلى AC ثم BC.','Draw AB first, then extend to AC, then BC.'),L('المستطيل الباقي علاقته بجاره تحدد مساحته.','The remaining rectangle is fixed by its relation to its neighbour.')],
+   scenes:[
+    SC('مربع ضلعه C','A square of side C','نرسم مربعًا ضلعه C، وحواصل الضرب مساحات داخله.','Draw a square of side C; the products are areas inside it.','',{stage:0}),
+    SC('المستطيل الأول AB','First rectangle AB','نرسم مستطيل AB أولًا في الزاوية.','Draw the AB rectangle first, in the corner.',M('AB = '+p.ab),{stage:1}),
+    SC('نمدّه إلى BC','Extend to BC','نمد المستطيل لجهة BC فيظهر مستطيل ثانٍ معلوم.','Extend it toward BC and a second known rectangle appears.',M('BC = '+p.bc),{stage:2}),
+    SC('ثم إلى AC','Then to AC','ونمدّه لجهة AC فيظهر المستطيل الثالث.','Extend toward AC and the third rectangle appears.',M('AC = '+p.ac),{stage:3}),
+    SC('المستطيل الباقي','The remaining rectangle','يبقى مستطيل واحد لا نعرف مساحته، لكن علاقته بالمستطيل المجاور تحددها، فتكتمل مساحة المربع.','One rectangle remains unknown, but its relation to its neighbour fixes it, completing the square area.',M('? = '+miss)+' · '+M('C × C = '+(p.C*p.C)),{stage:4}),
+    SC('كيف عرفنا C','How we know C',`مساحة المربع ${p.C*p.C} وهي C في C، فـC هو الجذر التربيعي لها.` ,`The square area is ${p.C*p.C}, which is C times C, so C is its square root.`,M('C = '+p.C),{stage:4}),
+    SC('بقية الأعداد','The other numbers','نقسم كل حاصل على C فيطلع A وB، ثم نجمع الكل.','Divide each product by C for A and B, then add all three.',M('A = '+p.A)+' · '+M('B = '+p.B)+' · '+M('A + B + C = '+p.sum),{stage:4}),
+   ]};
+ }
+ if(p.type==='missingdigits'){
+  const cell=(v,id,given,hi)=>({v,id,given,hi});
+  p.grid=[
+   [cell(null,'a0'),cell(p.da[1],null,true),cell(null,'a2')],
+   [cell(p.db[0],null,true),cell(null,'b1'),cell(p.db[2],null,true)],
+   [cell(p.ds[0],null,true),cell(p.ds[1],null,true),cell(p.ds[2],null,true)],
+  ];
+  return{fields:[F('a0','مئات العدد الأول','First hundreds'),F('a2','آحاد العدد الأول','First units'),F('b1','عشرات العدد الثاني','Second tens')],
+   prompt:L('أكمل الأرقام المفقودة بحيث يصح الجمع العمودي.','Complete the missing digits so the column addition works.'),
+   hints:[L('ابدأ من عمود العشرات، هو نقطة المفتاح.','Start at the tens column: it is the key point.'),L('رقم معلوم زائد رقم واحد يظهر أصغر منه، فلا بد من ترحيل.','A known digit plus one digit showing smaller must carry.'),L('الترحيل يفرض خانة المئات، ثم الآحاد.','The carry forces the hundreds, then the units.')],
+   scenes:[
+    SC('نقطة المفتاح: العشرات','Key point: tens',`في العشرات ${p.da[1]} زائد رقم واحد والناتج الظاهر ${p.ds[1]}. هذا مستحيل بلا ترحيل، فالمجموع الحقيقي ${10+p.ds[1]}.` ,`In the tens, ${p.da[1]} plus one digit shows ${p.ds[1]}. Impossible without a carry, so the real sum is ${10+p.ds[1]}.`,M(p.da[1]+' + ? = '+(10+p.ds[1]))),
+    SC('الترحيل للمئات','Carry to hundreds','نرحّل واحدًا للمئات، فيتحدد رقم مئات العدد الأول من ناتج المئات.','Carry one to the hundreds; the hundreds result then fixes the first hundreds digit.',M('? + '+p.db[0]+' + 1 = '+p.ds[0])+' · '+M('? = '+p.da[0]),{},{a0:p.da[0]}),
+    SC('عمود الآحاد','Units column',`الآحاد لازم تجمع لما ينتهي بـ${p.ds[2]} مع ترحيل للعشرات، فيتحدد رقم آحاد الأول.` ,`The units must end in ${p.ds[2]} with a carry to the tens, fixing the first units digit.`,M('? + '+p.db[2]+' = '+(10+p.ds[2])%20),{},{a0:p.da[0],a2:p.da[2]}),
+    SC('نرجع للعشرات','Back to tens','ومع ترحيل الآحاد، معادلة العشرات تحدد رقمها المفقود.','With the units carry, the tens equation fixes its missing digit.',M('1 + '+p.da[1]+' + ? = '+(10+p.ds[1]))+' · '+M('? = '+p.db[1]),{},{...S}),
+    SC('نتحقق','Check','الجمع كاملًا يطابق الناتج المعلوم.','The full addition matches the given result.',M(p.a+' + '+p.b+' = '+p.sum),{},{...S}),
+   ]};
+ }
+ if(p.type==='twodigit'){
+  p.lines=[['□○','−','□','=',p.res]];
+  return{fields:p.level===3?[F('t','رقم العشرات','Tens digit')]:[F('n','العدد','The number')],
+   prompt:L('عدد من خانتين نطرح منه رقم عشراته فيبقى المعلوم. أوجد العدد.','A two-digit number minus its tens digit leaves the given value. Find it.'),
+   hints:[L('العدد هو الباقي زائد رقم عشراته.','The number is the remainder plus its tens digit.'),L('رقم العشرات رقم واحد، فالعدد محصور في نطاق صغير.','The tens digit is one digit, so the number lies in a small range.'),L('النطاق كله عشراته واحدة، فهي معلومة.','The whole range shares one tens digit, so it is known.')],
+   scenes:[
+    SC('نحصر العشرات أولًا','Bound the tens first',`العدد يساوي ${p.res} زائد رقم عشراته، ورقم العشرات من واحد إلى تسعة.` ,`The number equals ${p.res} plus its tens digit, which is between one and nine.`,M(p.res+' + □')),
+    SC('النطاق','The range',`فالعدد بين ${p.res+1} و${p.res+9}، وكل هذا النطاق عشراته ${p.t}.` ,`So the number is between ${p.res+1} and ${p.res+9}, and that whole range has tens digit ${p.t}.`,M('□ = '+p.t)),
+    SC('العدد','The number','نجمع الباقي ورقم العشرات فيطلع العدد.','Add the remainder and the tens digit to get the number.',M(p.res+' + '+p.t+' = '+p.n)),
+    SC('نتحقق','Check','نطرح العشرات من العدد فيرجع الباقي المعلوم.','Subtract the tens from the number and the given remainder returns.',M(p.n+' − '+p.t+' = '+p.res)),
+   ]};
+ }
+ if(p.type==='grid2'){
+  const cell=(id,hi)=>({id,hi});
+  p.grid=[[cell('a'),cell('b')],[cell('c'),cell('d')]];
+  const labels=()=>({gridLabels:[[150,52,(lang==='ar'?'مجموع الصف ':'Row sum ')+p.top],[530,52,(lang==='ar'?'عمود ':'Column ')+p.right],[150,272,(lang==='ar'?'عمود ':'Column ')+p.left],[530,272,(lang==='ar'?'فرق الصف ':'Row difference ')+p.bottomDiff]]});
+  return{fields:[F('a','الخانة العلوية اليسرى','Top-left'),F('b','الخانة العلوية اليمنى','Top-right'),F('c','الخانة السفلية اليسرى','Bottom-left'),F('d','الخانة السفلية اليمنى','Bottom-right')],
+   prompt:L('مجموع الصف العلوي وفرق الصف السفلي ومجموعا العمودين معلومة. املأ الشبكة.','The top row sum, bottom row difference and both column sums are known. Fill the grid.'),
+   hints:[L('قارن مجموع الصف العلوي بمجموع عمود يشتركان في خانة.','Compare the top row sum with a column sum sharing a cell.'),L('الخانتان الباقيتان بعد إلغاء المشتركة متساويتان.','After cancelling the shared cell, the remaining two are equal.'),L('ثم مجموع وفرق في العمود الآخر يعزلان خانة.','Then a sum and difference in the other column isolate a cell.')],
+   scenes:[
+    SC('مجموعان يشتركان','Two sums share a cell','مجموع الصف العلوي ومجموع العمود الأيمن يشتركان في الخانة العلوية اليمنى.','The top row sum and right column sum share the top-right cell.','',labels()),
+    SC('نلغي المشتركة','Cancel the shared cell','بإلغاء الخانة المشتركة، الخانتان الباقيتان متساويتان إذا تساوى المجموعان، وفرقهما معلوم عمومًا.','Cancelling the shared cell, the remaining cells differ by the difference of the sums.',M(p.top+' − '+p.right+' = '+(p.top-p.right)),labels()),
+    SC('مجموع وفرق','Sum and difference','في العمود الأيسر مجموع معلوم، وفي الصف السفلي فرق معلوم، وبجمعهما يلغي مجهول نفسه.','The left column gives a sum and the bottom row a difference; adding cancels one unknown.',M(p.left+' + '+p.bottomDiff+' = '+(p.left+p.bottomDiff)),labels()),
+    SC('خانة معزولة','One cell isolated','يبقى ضعف خانة واحدة، فنقسم على اثنين.','Twice one cell remains, so divide by two.',M('2 × '+p.c+' = '+(2*p.c)),labels(),{c:p.c}),
+    SC('نكمل الشبكة','Complete the grid','كل خانة بعدها من مجموع صفها أو عمودها.','Each remaining cell comes from its row or column sum.',M(p.a+' , '+p.b+' , '+p.c+' , '+p.d),labels(),{...S}),
+   ]};
+ }
+ if(p.type==='magic'){
+  const givenSet=new Set(p.given.map(([a,b])=>a+','+b));
+  p.grid=p.g.map((row,i)=>row.map((v,j)=>givenSet.has(i+','+j)?{v,given:true}:{id:'g'+i+j}));
+  return{fields:Object.keys(S).map(id=>id==='magicSum'?F(id,'المجموع السحري','Magic sum'):F(id,'خانة','Cell')),
+   prompt:L('مربع سحري: كل صف وعمود وقطر له المجموع نفسه. أكمله.','A magic square: every row, column and diagonal shares one sum. Complete it.'),
+   hints:[L('قارن خطين متساويين يشتركان في خانة.','Compare two equal lines sharing a cell.'),L('إلغاء المشتركة يعطي المركز.','Cancelling the shared cell gives the centre.'),L('المجموع السحري ثلاثة أمثال المركز.','The magic sum is three times the centre.')],
+   scenes:[
+    SC('خطان متساويان','Two equal lines','في المربع السحري كل الخطوط متساوية، فنقارن خطين يشتركان في خانة.','In a magic square all lines are equal, so compare two lines sharing a cell.',''),
+    SC('نلغي المشتركة','Cancel the shared cell','بإلغاء الخانة المشتركة يظهر المركز من الأرقام المعلومة.','Cancelling the shared cell reveals the centre from the given numbers.',M('المركز = '+p.centre)),
+    SC('المجموع السحري','The magic sum','المركز ثلث المجموع السحري، فالمجموع ثلاثة أمثاله.','The centre is a third of the magic sum, so the sum is three times it.',M('3 × '+p.centre+' = '+p.magicSum)),
+    SC('نكمل الخطوط','Complete the lines','كل خانة باقية تكمل خطها إلى المجموع السحري.','Each remaining cell completes its line to the magic sum.',M(p.magicSum)),
+    SC('نتحقق','Check','كل صف وعمود وقطر يجمع للمجموع نفسه.','Every row, column and diagonal adds to the same sum.',M(p.magicSum),{},Object.fromEntries(Object.entries(S).filter(([k])=>k!=='magicSum'))),
+   ]};
+ }
+ if(p.type==='ratiomult'){
+  p.lines=[['x + x + x','=',p.k===3?'y':p.k+'x'],['y + y','=',p.total2]];
+  if(p.k!==3)p.lines=[['x × '+p.k,'=','y'],['y + y','=',p.total2]];
+  return{fields:p.level===3?[F('y','قيمة y','Value of y')]:[F('x','قيمة x','Value of x'),F('y','قيمة y','Value of y')],
+   prompt:L('أوجد x وy ونسبتهما.','Find x, y and their ratio.'),
+   hints:[L('ابدأ من العلاقة اللي فيها عدد معلوم.','Start from the relation with a known number.'),L('ضعف y معلوم، فـy نصف المعلوم.','Twice y is known, so y is half of it.'),L('ثم x جزء من y بقدر المضاعف.','Then x is the part of y given by the multiple.')],
+   scenes:[
+    SC('نوجد y أولًا','Find y first',`ضعف y يساوي ${p.total2}، فـy نصفه.` ,`Twice y equals ${p.total2}, so y is half of it.`,M(p.total2+' ÷ 2 = '+p.y)),
+    SC('نوجد x','Find x',`y يساوي ${p.k} أمثال x، فنقسم y على ${p.k}.` ,`y is ${p.k} times x, so divide y by ${p.k}.`,M(p.y+' ÷ '+p.k+' = '+p.x)),
+    SC('النسبة','The ratio','النسبة x إلى y، ونبسّطها بقسمة الطرفين على x.','The ratio x to y, simplified by dividing both sides by x.',M(p.x+' : '+p.y+' = 1 : '+p.k)),
+    SC('نتحقق','Check','نعوّض في العلاقتين.','Check both relations.',M(p.k+' × '+p.x+' = '+p.y)+' · '+M('2 × '+p.y+' = '+p.total2)),
+   ]};
+ }
+ if(p.type==='owl'){
+  return{fields:p.level===2?[F('man','طول الرجل (سم)','Man height (cm)')]:[F('owl','طول البومة (سم)','Owl height (cm)')],
+   prompt:L('الرجل والبومة على رأسه قياس، والرجل والبومة على الأرض فرق. أوجد طول البومة.','Man with owl on his head gives one measure; man with owl on the ground gives the difference. Find the owl height.'),
+   hints:[L('انظر للصورتين: وين زادت البومة ووين نقصت؟','Look at both pictures: where is the owl added, where missing?'),L('الفرق بين القياسين بومتان.','The difference between the measures is two owls.'),L('اقسم الفرق على اثنين.','Divide the difference by two.')],
+   scenes:[
+    SC('الصورتان','The two pictures','في الصورة الأولى البومة زائدة فوق الرجل، وفي الثانية ناقصة عنه على الأرض.','In the first picture the owl is added above the man; in the second it is missing from him, on the ground.','',{stage:0}),
+    SC('الفرق بومتان','Difference is two owls',`لو نقصنا ${p.diff} من ${p.sum} يبقى ${2*p.owl}، وهي مسافة البومتين: واحدة زادت وواحدة نقصت.` ,`Subtract ${p.diff} from ${p.sum}; ${2*p.owl} remains, the height of two owls: one added, one missing.`,M(p.sum+' − '+p.diff+' = '+(2*p.owl)),{stage:1}),
+    SC('بومة واحدة','One owl','نقسم على اثنين فيطلع طول بومة واحدة.','Divide by two for one owl height.',M((2*p.owl)+' ÷ 2 = '+p.owl),{stage:1}),
+    SC('نتحقق','Check','طول الرجل زائد البومة يطابق القياس الأول.','Man plus owl matches the first measure.',M(p.man+' + '+p.owl+' = '+p.sum),{stage:1}),
+   ]};
+ }
+ return null;
+}
+
 function present(p){
  const S=p.solution;
+ const _new=presentNew(p);if(_new)return _new;
  if(p.type==='chain'&&p.level===2){
   const inside=p.pairs[1],first=p.gold-inside;
   return{fields:[0,1,2,3,4].map(i=>({id:'c'+i,label:L('الخانة '+(i+1),'Cell '+(i+1))})),
@@ -935,7 +1344,7 @@ function renderHome(){
  <section class="stats">
   <div class="stat"><b>${progress.solved}</b><span>${UI.solved()}</span></div>
   <div class="stat"><b>★ ${progress.stars}</b><span>${UI.stars()}</span></div>
-  <div class="stat"><b>${typesStarted} / 8</b><span>${UI.typesDone()}</span></div>
+  <div class="stat"><b>${typesStarted} / ${TYPE_ORDER.length}</b><span>${UI.typesDone()}</span></div>
  </section>
  <section class="daily"><div><h3>${UI.dailyTitle()}</h3><p>${dailyDone?UI.dailyDone():UI.dailyBody()}</p></div>
  <button class="primary" onclick="startDaily()">${UI.playDaily()}</button></section>
@@ -972,6 +1381,7 @@ function renderGame(){
  <section class="board-panel">
   <p class="prompt">${pr.prompt}</p>
   <div class="board" id="board">${boardHTML(puzzle,inputs,[],{},true)}</div>
+  ${['weighted','selfops','sumdiffprod','repdigit','mental','pairprod','twodigit','ratiomult','owl'].includes(curType)?`<div class="answers">${answers}</div>`:''}
   <div class="feedback" id="feedback" aria-live="polite"></div>
   <div class="actions">
    <button class="primary" onclick="checkAnswers()">${UI.check()}</button>
