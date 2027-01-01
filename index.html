@@ -807,6 +807,7 @@ function boardHTML(p,vals,hi,ann,play){
  }
  if(p.type==='pairprod'){
   const stage=ann.stage||0;let s='';
+  if(play){s+=txt(340,150,`A×B = ${p.ab}`,COL.txt,44)+txt(340,240,`A×C = ${p.ac}`,COL.txt,44)+txt(340,330,`B×C = ${p.bc}`,COL.txt,44)+txt(340,430,'A + B + C = ?',COL.gold,40);return svgWrap(500,s,'pairwise products')}
   const X=170,Y=70,S=340;
   s+=`<rect x="${X}" y="${Y}" width="${S}" height="${S}" fill="none" stroke="${COL.txt}" stroke-width="3"/>`;
   const fx=X+S*p.o1/p.side, fy=Y+S*p.o2/p.side;
@@ -1198,7 +1199,7 @@ function presentNew(p){
     :[F('A','قيمة A','Value of A'),F('B','قيمة B','Value of B'),F('C','قيمة C','Value of C'),F('sum','المجموع A+B+C','Sum A+B+C')];
   return{fields,
    prompt:p.level===3?L('حواصل ضرب كل زوج معلومة. أوجد مجموع الأعداد الثلاثة فقط.','Each pair product is known. Find only the sum of the three numbers.')
-     :p.level===2?L('حواصل ضرب كل زوج معلومة، والمربع ضلعه A هذه المرة. أوجد الأعداد ومجموعها.','Each pair product is known, and this time the square side is A. Find the numbers and their sum.')
+     :p.level===2?L('حواصل ضرب كل زوج معلومة. أوجد الأعداد ومجموعها.','Each pair product is known. Find the numbers and their sum.')
      :L('حواصل ضرب كل زوج معلومة. أوجد الأعداد ومجموعها.','Each pair product is known. Find the numbers and their sum.'),
    hints:[L('مثّل الحواصل مساحات داخل مربع ضلعه '+sn+'.','Draw the products as areas inside a square of side '+sn+'.'),
           L('ارسم مستطيل '+pr(n1,n2)+' أولًا، ثم مدّه لجهتين.','Draw the '+pr(n1,n2)+' rectangle first, then extend it both ways.'),
