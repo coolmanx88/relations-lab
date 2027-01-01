@@ -832,14 +832,22 @@ function boardHTML(p,vals,hi,ann,play){
    s+=chip(mx,yy+(up?-30:34),label,COL.cy);
   };
   // top sums connect end cell to top square; bottom pair sums
-  s+=lineTo(xs[0],y-42,250,120,0,0,COL.cy,3)+lineTo(340-46,205,250,120,0,0,COL.cy,3)+chip(250,88,String(p.s17),COL.cy);
-  s+=lineTo(340+46,205,430,120,0,0,COL.cy,3)+lineTo(xs[3],y-42,430,120,0,0,COL.cy,3)+chip(430,88,String(p.s21),COL.cy);
-  apex(xs[0],xs[1],y+96,String(p.s10),false);apex(xs[2],xs[3],y+96,String(p.s13),false);
+  const rel=ann.rel;
+  const cL=rel==='left'?COL.pink:COL.cy,cR=rel==='right'?COL.pink:COL.cy;
+  s+=lineTo(xs[0],y-42,250,120,0,0,cL,rel==='left'?5:3)+lineTo(340-46,205,250,120,0,0,cL,rel==='left'?5:3)+chip(250,88,String(p.s17),cL);
+  s+=lineTo(340+46,205,430,120,0,0,cR,rel==='right'?5:3)+lineTo(xs[3],y-42,430,120,0,0,cR,rel==='right'?5:3)+chip(430,88,String(p.s21),cR);
+  const apexC=(x1,x2,label,col,w)=>{const mx=(x1+x2)/2;s+=lineTo(x1,y+42,mx,y+96,0,0,col,w)+lineTo(x2,y+42,mx,y+96,0,0,col,w)+chip(mx,y+130,label,col)};
+  apexC(xs[0],xs[1],String(p.s10),cL,rel==='left'?5:3);apexC(xs[2],xs[3],String(p.s13),cR,rel==='right'?5:3);
   s+=lineTo(xs[1],y-42,326,252,0,0,COL.line,3)+lineTo(xs[2],y-42,354,252,0,0,COL.line,3);
   const box=(x,yy,id,v,hiC)=>{
-   s+=`<rect x="${x-44}" y="${yy-44}" width="88" height="88" rx="14" fill="${hiC?'rgba(244,114,182,.12)':COL.panel}" stroke="${hiC?COL.pink:COL.gold}" stroke-width="${hiC?4:3}"/>`;
+   const known=vals[id]!=null&&vals[id]!=='';
+   const isTarget=(rel==='right'&&id==='c1')||(rel==='left'&&id==='c2');
+   const isShared=(rel==='right'&&(id==='c2'||id==='c3'))||(rel==='left'&&(id==='c0'||id==='c1'));
+   const fill=isTarget?'rgba(52,211,140,.20)':known&&rel?'rgba(245,197,66,.28)':isShared?'rgba(244,114,182,.14)':hiC?'rgba(244,114,182,.12)':COL.panel;
+   const stroke=isTarget?COL.green:isShared?COL.pink:hiC?COL.pink:COL.gold;
+   s+=`<rect x="${x-44}" y="${yy-44}" width="88" height="88" rx="14" fill="${fill}" stroke="${stroke}" stroke-width="${isTarget||isShared?4.5:3}"/>`;
    if(play&&!p.noInputs&&!(id==='top'&&p.givenTop))s+=inputFO(x-38,yy-24,76,48,id,inputs[id],inputCls(id),28);
-   else{const vv=id==='top'&&p.givenTop?p.top:(vals[id]!=null&&vals[id]!==''?vals[id]:v);if(vv!=null&&vv!=='')s+=txt(x,yy+11,vv,hiC?COL.pink:COL.txt,30)}
+   else{const vv=id==='top'&&p.givenTop?p.top:(known?vals[id]:v);if(vv!=null&&vv!=='')s+=txt(x,yy+11,vv,isTarget?COL.green:known&&rel?COL.gold:hiC?COL.pink:COL.txt,30)}
   };
   box(340,208,'top',null,hi.includes('top'));
   xs.forEach((x,i)=>box(x,y,'c'+i,null,hi.includes('c'+i)));
@@ -1200,8 +1208,10 @@ function presentNew(p){
   }else{
    scenes=[
     SC('تفكيك العلوي','Split the top box','المربع العلوي هو مجموع الأوسطين، فالمجموع العلوي الأيمن يفكك إلى أوسطين وطرف أيمن.','The top box is the sum of the two middles, so the right top sum splits into both middles plus the right end.','',{}),
-    SC('نحذف المشترك يمينًا','Delete the common part, right',`المجموع العلوي الأيمن ${p.s21} والسفلي الأيمن ${p.s13} يشتركان في الأوسط الأيمن والطرف الأيمن، نحذفهما فيبقى الأوسط الأيسر.` ,`The right top sum ${p.s21} and right bottom sum ${p.s13} share the right middle and right end; delete them and the left middle remains.`,B(p.s21+' − '+p.s13+' = '+mid1),{},{c1:mid1}),
-    SC('نحذف المشترك يسارًا','Delete the common part, left',`بنفس العملية في الجهة الثانية: ${p.s17} ناقص ${p.s10} يعطي الأوسط الأيمن.` ,`The same step on the other side: ${p.s17} minus ${p.s10} gives the right middle.`,B(p.s17+' − '+p.s10+' = '+mid2),{},{c1:mid1,c2:mid2}),
+    SC('العلاقة يمينًا','The relation on the right',`شوف الخطوط الوردية: المجموع العلوي الأيمن ${p.s21} هو الأوسط الأيسر زائد الأوسط الأيمن زائد الطرف الأيمن، لأن العلوي نفسه مجموع الأوسطين. والسفلي الأيمن ${p.s13} هو الأوسط الأيمن زائد الطرف الأيمن فقط.` ,`Look at the pink lines: the right top sum ${p.s21} is the left middle plus the right middle plus the right end, because the top box itself is the two middles. The right bottom sum ${p.s13} is just the right middle plus the right end.`,B(p.s21+' = ؟ + '+p.s13),{rel:'right'}),
+    SC('نحذف المشترك يمينًا','Delete the common part, right',`المشترك بينهما هو الأوسط الأيمن والطرف الأيمن، نحذفه من الطرفين فيبقى الأوسط الأيسر وحده: ${p.s21} ناقص ${p.s13}.` ,`What they share is the right middle and the right end; delete it from both and the left middle stands alone: ${p.s21} minus ${p.s13}.`,B(p.s21+' − '+p.s13+' = '+mid1),{rel:'right'},{c1:mid1}),
+    SC('العلاقة يسارًا','The relation on the left',`نفس العلاقة في الجهة الثانية: المجموع العلوي الأيسر ${p.s17} هو الأوسط الأيمن زائد الأوسط الأيسر زائد الطرف الأيسر، والسفلي الأيسر ${p.s10} هو الطرف الأيسر زائد الأوسط الأيسر فقط.` ,`The same relation on the other side: the left top sum ${p.s17} is the right middle plus the left middle plus the left end, and the left bottom sum ${p.s10} is just the left end plus the left middle.`,B(p.s17+' = ؟ + '+p.s10),{rel:'left'},{c1:mid1}),
+    SC('نحذف المشترك يسارًا','Delete the common part, left',`نحذف المشترك، الطرف الأيسر والأوسط الأيسر، فيبقى الأوسط الأيمن وحده: ${p.s17} ناقص ${p.s10}.` ,`Delete the shared part, the left end and left middle, and the right middle stands alone: ${p.s17} minus ${p.s10}.`,B(p.s17+' − '+p.s10+' = '+mid2),{rel:'left'},{c1:mid1,c2:mid2}),
     SC('المربع العلوي','The top box','العلوي مجموع الأوسطين اللي طلعوا.','The top box is the sum of the two middle boxes we found.',B(mid1+' + '+mid2+' = '+p.top),{},{c1:mid1,c2:mid2,top:p.top}),
     SC('الطرفان','The ends','كل طرف هو مجموع زوجته السفلية ناقص جاره الأوسط.','Each end is its bottom pair sum minus its middle neighbour.',B(p.s10+' − '+mid1+' = '+p.cells[0],p.s13+' − '+mid2+' = '+p.cells[3]),{},{top:p.top,...Object.fromEntries(p.cells.map((v,i)=>['c'+i,v]))}),
    ];
