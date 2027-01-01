@@ -698,10 +698,10 @@ function boardHTML(p,vals,hi,ann,play){
  if(p.frac){
   const fr=p.frac,stage=ann.stage||0;let s='';
   const cx=fr.level===3?285:340,barY=215;
-  const fac=(v,col)=>({v:String(v),col});
+  const fac=(v,col,strike)=>({v:String(v),col,strike:!!strike});
   let num,den;
   if(stage>=3){num=[fac(fr.ans,COL.gold)];den=[fac(1,COL.mut)]}
-  else if(stage>=1){num=[fac(fr.ans,COL.gold),fac(fr.f,COL.cy),fac(fr.k,COL.pink)];den=[fac(fr.k,COL.pink),fac(fr.f,COL.cy)]}
+  else if(stage>=1){num=[fac(fr.ans,COL.gold),fac(fr.f,COL.cy,true),fac(fr.k,COL.pink,true)];den=[fac(fr.k,COL.pink,true),fac(fr.f,COL.cy,true)]}
   else if(fr.level===2){num=[fac(fr.ans*fr.k*fr.f,COL.txt)];den=[fac(fr.k,COL.txt),fac(fr.f,COL.txt)]}
   else{num=[fac(fr.a,COL.txt),fac(fr.b,COL.txt)];den=[fac(fr.c,COL.txt)]}
   const rowW=row=>row.reduce((w,f)=>w+f.v.length*24+34,0)-34;
@@ -710,9 +710,9 @@ function boardHTML(p,vals,hi,ann,play){
    let x=cx-rowW(row)/2;const pos=[];
    row.forEach((f,i)=>{
     if(i){s+=txt(x+17,y+11,'×',COL.mut,30);x+=34}
-    const w=f.v.length*24;s+=txt(x+w/2,y+12,f.v,f.col,36);pos.push({x,w,v:f.v});x+=w;
+    const w=f.v.length*24;s+=txt(x+w/2,y+12,f.v,f.col,36);pos.push({x,w,v:f.v,strike:f.strike});x+=w;
    });
-   if(strike)pos.forEach(q=>{if(q.v===String(fr.f)||q.v===String(fr.k))s+=`<line x1="${q.x-4}" y1="${y+16}" x2="${q.x+q.w+4}" y2="${y-22}" stroke="${COL.red}" stroke-width="4"/>`});
+   if(strike)pos.forEach(q=>{if(q.strike)s+=`<line x1="${q.x-4}" y1="${y+16}" x2="${q.x+q.w+4}" y2="${y-22}" stroke="${COL.red}" stroke-width="4"/>`});
   };
   if(stage>=4&&fr.level!==3){s+=txt(cx,barY+14,'= '+fr.ans,COL.green,44)}
   else{
@@ -1172,8 +1172,9 @@ function presentNew(p){
  if(p.type==='mental'){
   p.frac={level:p.level,a:p.a,b:p.b,c:p.c,ans:p.ans,k:p.k,f:p.f,extra:p.extra,total:p.total};
   const scenes=[
-   SC('نحلل بنفس الشكل','Factor the same way',`نحلل ${p.a} إلى ${p.ans} في ${p.f}، ونحلل ${p.c} إلى ${p.k} في ${p.f}.` ,`Factor ${p.a} as ${p.ans} times ${p.f}, and ${p.c} as ${p.k} times ${p.f}.`,B(p.a+' = '+p.ans+' × '+p.f,p.c+' = '+p.k+' × '+p.f),{stage:1}),
-   SC('المشترك فوق وتحت','Common above and below',`العامل ${p.f} موجود فوق وتحت، و${p.k} موجود فوق وتحت أيضًا، فنعلّمهما.` ,`The factor ${p.f} is above and below, and so is ${p.k}; mark them both.`,B(p.ans+' × '+p.f+' × '+p.k+' / ('+p.k+' × '+p.f+')'),{stage:2}),
+   SC('المسألة كما هي','The problem as it is',`فوق عندنا ${p.a} في ${p.b}، وتحت ${p.c}. الـ${p.b} موجودة أصلًا في المسألة، ما جبناها من التحليل.` ,`Above we have ${p.a} times ${p.b}, below ${p.c}. The ${p.b} is already in the problem; it does not come from factoring.`,B(p.a+' × '+p.b+' ÷ '+p.c),{stage:0}),
+   SC('نحلل بنفس الشكل','Factor the same way',`نحلل ${p.a} إلى ${p.ans} في ${p.f}، ونحلل ${p.c} إلى ${p.k} في ${p.f}، وتبقى ${p.b} فوق كما هي.` ,`Factor ${p.a} as ${p.ans} times ${p.f}, and ${p.c} as ${p.k} times ${p.f}; the ${p.b} above stays as it is.`,B(p.a+' = '+p.ans+' × '+p.f,p.c+' = '+p.k+' × '+p.f),{stage:1}),
+   SC('المشترك فوق وتحت','Common above and below',`المشترك فقط ينشطب: ${p.f} فوق مع ${p.f} تحت، و${p.k} فوق مع ${p.k} تحت. أما ${p.ans} الذهبية فما لها مقابل تحت، فتبقى.` ,`The factor ${p.f} is above and below, and so is ${p.k}; mark them both.`,B(p.ans+' × '+p.f+' × '+p.k+' / ('+p.k+' × '+p.f+')'),{stage:2}),
    SC('نختصر','Cancel','نختصر العوامل المشتركة قبل أي ضرب كبير: كل عامل على نفسه واحد.','Cancel the common factors before any big multiplication: each factor over itself is one.',B(p.f+' / '+p.f+' = 1',p.k+' / '+p.k+' = 1'),{stage:3}),
    SC('الباقي','What remains','يبقى العدد الصغير وحده، وهو ناتج الكسر.','The small number remains alone: that is the fraction value.',B('= '+p.ans),{stage:4}),
   ];
