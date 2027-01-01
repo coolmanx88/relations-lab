@@ -754,14 +754,14 @@ function boardHTML(p,vals,hi,ann,play){
   const lines=ann.lines||p.lines;let s='';const seen={};
   lines.forEach((line,r)=>{
    const y=84+r*112;
-   const widths=line.map(tok=>Array.isArray(tok)?(line.length>7?56:92):Math.max(34,String(tok).length*19+16));
+   const maxLen=Math.max(...lines.map(l=>l.length));const widths=line.map(tok=>Array.isArray(tok)?(maxLen>7?56:92):Math.max(34,String(tok).length*19+16));
    let x=340-widths.reduce((a,b)=>a+b,0)/2;
    line.forEach((tok,i)=>{
     const w=widths[i],cx=x+w/2;
     if(Array.isArray(tok)){
      const kind=tok[0],id=tok[1];
      const first=play&&id&&!seen[id];if(id)seen[id]=true;
-     s+=shapeSVG(kind,cx,y,line.length>7?25:40,'',false,first?id:null,play&&id&&!first?id:null);
+     s+=shapeSVG(kind,cx,y,maxLen>7?25:40,'',false,first?id:null,play&&id&&!first?id:null);
      if(!play&&id&&vals[id]!=null&&vals[id]!=='')s+=txt(cx,y+9,vals[id],kind==='circle'?COL.cy:kind==='square'?COL.gold:COL.pink,24);
      if(tok[2])s+=txt(cx,y-58,tok[2],COL.gold,20);
     }else s+=txt(cx,y+11,tok,/^[0-9]/.test(String(tok))?COL.gold:COL.txt,String(tok).length>8?26:32);
@@ -1041,7 +1041,7 @@ function presentNew(p){
    const mid=p.t2-p.t1;
    scenes=[
     SC('المجموعتان','The two groups','عدد الدوائر واحد في المجموعتين، والفرق في المربعات فقط.','Both groups have the same circles; only the squares differ.','',{lines:rows}),
-    SC('نخصم الأولى من الثانية','Subtract first from second','نخصم المجموعة الأولى من الثانية، فتروح الدوائر المشتركة ويبقى مربعان.','Subtract the first group from the second; the common circles go and two squares remain.',B(p.t2+' − '+p.t1+' = '+mid),{lines:[[...grp(2,'square'),'=',mid]]}),
+    SC('نخصم الأولى من الثانية','Subtract first from second','نخصم المجموعة الأولى من الثانية، فتروح الدوائر المشتركة وتبقى معادلة جديدة: مربعان.','Subtract the first group from the second; the common circles go and a new equation remains: two squares.',B(p.t2+' − '+p.t1+' = '+mid),{lines:[[...grp(p.c,'square'),...grp(p.d,'circle'),'=',p.t2],['−',...grp(p.a,'square'),...grp(p.b,'circle'),'=',p.t1],[...grp(2,'square'),'=',mid]]}),
     SC('قيمة المربع','The square value','مربعان قيمتهما الفرق، فنقسم على اثنين.','Two squares are worth the difference, so divide by two.',B(mid+' ÷ 2 = '+p.square),{lines:[[sq,'=',p.square]]},{square:p.square}),
     SC('قيمة الدائرة','The circle value','نعوّض المربعات في الأولى فيبقى مجموع الدوائر، ونقسم على عددها.','Put the squares into the first group; the circles total remains, divide by their count.',B(p.t1+' − 3 × '+p.square+' = '+(2*p.circle),(2*p.circle)+' ÷ 2 = '+p.circle),{lines:[[...grp(2,'circle'),'=',2*p.circle]]},{square:p.square,circle:p.circle}),
     SC('نتحقق','Check','نعوّض القيمتين في المجموعتين.','Check both values in both groups.',B('5 × '+p.square+' + 2 × '+p.circle+' = '+p.t2),{lines:rows},{square:p.square,circle:p.circle}),
@@ -1050,10 +1050,10 @@ function presentNew(p){
    const mid=p.t2-p.t1,mid2=p.t1-mid;
    scenes=[
     SC('المجموعتان','The two groups','كل مجموعة أشكال مجموعها معلوم، والشكل نفسه له القيمة نفسها.','Each group total is known, and the same shape has the same value.','',{lines:rows}),
-    SC('نخصم الصغيرة من الكبيرة','Subtract small from large','نخصم المجموعة الصغيرة من الكبيرة، فيروح المشترك ويبقى الفرق: مربعان ودائرة.','Subtract the small group from the large; the common part goes and two squares and a circle remain.',B(p.t2+' − '+p.t1+' = '+mid),{lines:[[...grp(2,'square'),...grp(1,'circle'),'=',mid]]}),
-    SC('نخصم الجديد من الصغيرة','Subtract the new from the small','نخصم المعادلة الجديدة من الصغيرة، فيبقى مربع ودائرة.','Subtract the new equation from the small group; one square and one circle remain.',B(p.t1+' − '+mid+' = '+mid2),{lines:[[...grp(1,'square'),...grp(1,'circle'),'=',mid2]]}),
-    SC('الناتج مربع','The result is one square','نخصم الأخيرة من اللي قبلها: الدائرة تروح ويبقى مربع واحد فقط.','Subtract the last from the one before: the circle goes and a single square remains.',B(mid+' − '+mid2+' = '+p.square),{lines:[[sq,'=',p.square]]},{square:p.square}),
-    SC('قيمة الدائرة','The circle value','من معادلة مربع ودائرة، الدائرة هي مجموعها ناقص المربع.','From the square-and-circle equation, the circle is its total minus the square.',B(mid2+' − '+p.square+' = '+p.circle),{lines:[[ci,'=',p.circle]]},{square:p.square,circle:p.circle}),
+    SC('نخصم الصغيرة من الكبيرة','Subtract small from large','نخصم المجموعة الصغيرة من الكبيرة، فيروح المشترك وتبقى معادلة جديدة: مربعان ودائرة.','Subtract the small group from the large; the common part goes and a new equation remains: two squares and a circle.',B(p.t2+' − '+p.t1+' = '+mid),{lines:[[...grp(p.c,'square'),...grp(p.d,'circle'),'=',p.t2],['−',...grp(p.a,'square'),...grp(p.b,'circle'),'=',p.t1],[...grp(2,'square'),...grp(1,'circle'),'=',mid]]}),
+    SC('نخصم الجديد من الصغيرة','Subtract the new from the small','نخصم المعادلة الجديدة من الصغيرة، فتبقى معادلة أبسط: مربع ودائرة.','Subtract the new equation from the small group; a simpler equation remains: one square and one circle.',B(p.t1+' − '+mid+' = '+mid2),{lines:[[...grp(p.a,'square'),...grp(p.b,'circle'),'=',p.t1],['−',...grp(2,'square'),...grp(1,'circle'),'=',mid],[...grp(1,'square'),...grp(1,'circle'),'=',mid2]]}),
+    SC('الناتج مربع','The result is one square','نخصم الأخيرة من اللي قبلها: الدائرة تروح ويبقى مربع واحد فقط، فهذه قيمته.','Subtract the last from the one before: the circle goes and a single square remains, so this is its value.',B(mid+' − '+mid2+' = '+p.square),{lines:[[...grp(2,'square'),...grp(1,'circle'),'=',mid],['−',...grp(1,'square'),...grp(1,'circle'),'=',mid2],[sq,'=',p.square]]}),
+    SC('قيمة الدائرة','The circle value','بما أننا عرفنا قيمة المربع، من معادلة مربع ودائرة الدائرة هي مجموعها ناقص المربع.','Now that we know the square, from the square-and-circle equation the circle is its total minus the square.',B(mid2+' − '+p.square+' = '+p.circle),{lines:[[...grp(1,'square'),...grp(1,'circle'),'=',mid2],[sq,'=',p.square],[ci,'=',p.circle]]}),
    ];
    if(p.level===3)scenes.push(SC('المطلوب الأخير','The final ask','مربعان ودائرة: نجمع قيمتي المربعين والدائرة.','Two squares and a circle: add two square values and the circle.',B('2 × '+p.square+' + '+p.circle+' = '+(2*p.square+p.circle)),{lines:[[...grp(2,'square'),...grp(1,'circle'),'=',2*p.square+p.circle]]},{square:p.square,circle:p.circle}));
    scenes.push(SC('نتحقق','Check','نعوّض القيمتين في المجموعتين.','Check both values in both groups.',B(p.c+' × '+p.square+' + '+p.d+' × '+p.circle+' = '+p.t2),{lines:rows},{square:p.square,circle:p.circle}));
