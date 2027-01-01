@@ -252,6 +252,8 @@ const UI={
  check:()=>L('تحقق','Check'), hint:()=>L('تلميح','Hint'), explain:()=>L('شاهد الشرح بالرسم','Watch the drawn explanation'),
  next:()=>L('لغز جديد','New puzzle'), back:()=>L('كل الأنواع','All types'),
  correct:()=>L('صح! أحسنت 🎉','Correct! Well done 🎉'),
+ correctExplained:()=>L('صح! شاهدت الشرح قبل الحل، فلك نجمة واحدة','Correct! You watched the explanation first, so you get one star'),
+ dailyAgain:()=>L('صح! لغز اليوم محسوب لك من قبل','Correct! Today\'s puzzle was already counted'),
  tryAgain:()=>L('قريب… راجع الخانات الحمراء وحاول مرة ثانية','Close… check the red cells and try again'),
  fillAll:()=>L('املأ كل الخانات أولًا','Fill every cell first'),
  prev:()=>L('السابق','Previous'), nextScene:()=>L('التالي','Next'),
@@ -303,11 +305,18 @@ Object.values(progress.byType).forEach(rec=>{
  if(!Array.isArray(rec.levels))rec.levels=[Math.min(3,rec.solved||0),0,0];
 });
 function saveProgress(){localStorage.setItem('rl-progress',JSON.stringify(progress))}
+/* Remembers today's hints, mistakes and explanation, so leaving and reopening the daily puzzle does not reset them. */
+function saveDailyTry(){if(isDaily&&!solvedFlag){progress.dailyTry={key:dailyKey,hints:hintLevel,mistakes,explain:explainUsed};saveProgress()}}
 function levelSolved(type,level){const rec=progress.byType[type];return rec&&rec.levels?rec.levels[level-1]||0:0}
 function levelUnlocked(type,level){return level===1||levelSolved(type,level-1)>=3}
-let view='home', curType=null, curLevel=1, puzzle=null, inputs={}, hintLevel=0, mistakes=0, solvedFlag=false, counted=false, isDaily=false;
+let view='home', curType=null, curLevel=1, puzzle=null, inputs={}, hintLevel=0, mistakes=0, solvedFlag=false, counted=false, isDaily=false, explainUsed=false, dailyKey='';
 let sceneIdx=0, sceneTimer=null, showExplain=false;
 
+/* Reads Arabic-Indic and Persian digits as well as 0-9; blank or non-numeric input is NaN. */
+function toNum(v){
+ const t=String(v??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-0x660).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-0x6F0).replace(/[\s\u200e\u200f\u061c]/g,'');
+ return t===''?NaN:Number(t);
+}
 function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function startPuzzle(type,level,daily){
  curType=type;curLevel=level;isDaily=!!daily;view='game';
@@ -316,6 +325,8 @@ function startPuzzle(type,level,daily){
  else rng=mulberry32((Math.random()*1e9)>>>0);
  puzzle=GENERATORS[type](level,rng);
  inputs={};checkedOnce=false;hintLevel=0;mistakes=0;solvedFlag=false;counted=false;showExplain=false;sceneIdx=0;stopScenes();
+ explainUsed=false;dailyKey=daily?todayKey():'';
+ if(daily&&progress.dailyTry&&progress.dailyTry.key===dailyKey){const d=progress.dailyTry;hintLevel=d.hints;mistakes=d.mistakes;explainUsed=d.explain}
  render();
 }
 function startDaily(){
@@ -350,7 +361,7 @@ function inputFO(x,y,w,h,id,val,cls,size){
 function inputCls(id){
  const v=inputs[id]??'';
  if(v===''||!puzzle)return'';
- if(Number(v)===puzzle.solution[id])return'ok';
+ if(toNum(v)===puzzle.solution[id])return'ok';
  return checkedOnce?'bad':'';
 }
 /* Row of cells in logical order; in Arabic logical cell 1 sits at the right. */
@@ -945,7 +956,7 @@ function presentNew(p){
    p.lines=[['x','+','y','=',p.s1],[p.a+'x','+',''+p.b+'y','=',p.s2]];
    return{fields:[F('combo','قيمة 5x + 4y','Value of 5x + 4y')],
     prompt:L('من المعادلتين أوجد قيمة 5x + 4y دون إيجاد x وy منفردين بالضرورة.','From the two equations find 5x + 4y, without necessarily finding x and y separately.'),
-    hints:[L('اجمع المعادلتين كما هما.','Add the two equations as they are.'),L('معاملات x تجمع، ومعاملات y تجمع.','The x coefficients add, and so do the y coefficients.'),L('الناتج هو المطلوب نفسه.','The result is exactly what was asked.')],
+    hints:[L('قارن معاملات المطلوب بمعاملات المعادلتين: كم مرة تحتاج كل معادلة؟','Compare the target coefficients with the two equations: how many times do you need each one?'),L('ضاعف المعادلة الأولى، واترك الثانية كما هي.','Double the first equation and leave the second as it is.'),L('اجمع المضاعفة مع الثانية، فيطلع المطلوب نفسه.','Add the doubled equation to the second; the result is exactly what was asked.')],
     scenes:[
      SC('نضاعف الأولى','Double the first','المطلوب معاملاته 5 و4، فنضاعف المعادلة الأولى أولًا.','The target coefficients are 5 and 4, so first double the first equation.',B('2(x + y) = '+(2*p.s1)),{lines:[['2x + 2y','=',2*p.s1]]}),
      SC('نجمع مع الثانية','Add the second','بجمع المضاعفة مع الثانية تجمع المعاملات: x تصير خمسًا وy أربعًا.','Adding the doubled equation to the second groups the coefficients: five x and four y.',B('(2x + 2y) + ('+p.a+'x + '+p.b+'y) = 5x + 4y'),{lines:[['2x + 2y','=',2*p.s1],[p.a+'x + '+p.b+'y','=',p.s2]]}),
@@ -1591,7 +1602,8 @@ function present(p){
  }
  if(p.type==='scale'){
   const diff=p.rightKg-p.leftKg;
-  return{fields:p.level===3?[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')},{id:'combo',label:L(`وزن ${p.askBalls} كرات و${p.askKg} كجم` ,`Weight of ${p.askBalls} balls + ${p.askKg} kg`)}]:[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')}],
+  return{answerFields:p.level===3?[{id:'combo',label:L(`وزن ${p.askBalls} كرات و${p.askKg} كجم` ,`Weight of ${p.askBalls} balls + ${p.askKg} kg`)}]:null,
+   fields:p.level===3?[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')},{id:'combo',label:L(`وزن ${p.askBalls} كرات و${p.askKg} كجم` ,`Weight of ${p.askBalls} balls + ${p.askKg} kg`)}]:[{id:'w',label:L('وزن الكرة (كجم)','Ball weight (kg)')}],
    prompt:L(`كفة فيها ${p.leftBalls} كرات و${p.leftKg} كجم، وكفة فيها ${p.rightBalls} كرات و${p.rightKg} كجم، والميزان متوازن. كم وزن الكرة؟${p.level===3?' وبعدها كم وزن '+p.askBalls+' كرات و'+p.askKg+' كجم معًا؟':''}` ,`One pan holds ${p.leftBalls} balls and ${p.leftKg} kg; the other holds ${p.rightBalls} balls and ${p.rightKg} kg, and the scale balances. How heavy is one ball?${p.level===3?' Then how heavy are '+p.askBalls+' balls plus '+p.askKg+' kg together?':''}`),
    hints:[L('احذف المتساوي من الكفتين: الكرات المشتركة والوزن المشترك.','Remove what is equal from both pans: the common balls and common weight.'),
     L(`يبقى ${p.extra} كرات مقابل ${diff} كجم.` ,`${p.extra} balls remain against ${diff} kg.`),
@@ -1697,7 +1709,7 @@ function renderGame(){
    const v=inputs[f.id]??'';
    let cls='';
    if(v!==''&&solvedFlag)cls='ok';
-   else if(v!==''&&Number(v)===puzzle.solution[f.id])cls='ok';
+   else if(v!==''&&toNum(v)===puzzle.solution[f.id])cls='ok';
    else if(v!==''&&checkedOnce)cls='bad';
    return `<div class="field"><label for="in-${f.id}">${f.label}</label>
     <input id="in-${f.id}" inputmode="numeric" autocomplete="off" value="${esc(v)}" class="${cls}"
@@ -1736,31 +1748,32 @@ function checkAnswers(){
  const pr=present(puzzle),fb=document.getElementById('feedback');
  if(pr.fields.some(f=>(inputs[f.id]??'')==='')){fb.textContent=UI.fillAll();fb.className='feedback try';return}
  checkedOnce=true;
- const allOk=pr.fields.every(f=>Number(inputs[f.id])===puzzle.solution[f.id]);
+ const allOk=pr.fields.every(f=>toNum(inputs[f.id])===puzzle.solution[f.id]);
  if(allOk){
   solvedFlag=true;
-  if(!counted){
+  const repeatDaily=isDaily&&!counted&&!!progress.daily[dailyKey];
+  if(!counted&&!repeatDaily){
    counted=true;
-   const stars=hintLevel===0&&mistakes===0?3:(hintLevel<=1&&mistakes<=1?2:1);
+   const stars=explainUsed?1:hintLevel===0&&mistakes===0?3:(hintLevel<=1&&mistakes<=1?2:1);
    progress.solved++;progress.stars+=stars;
    const rec=progress.byType[curType]||{solved:0,best:0,levels:[0,0,0]};
    if(!Array.isArray(rec.levels))rec.levels=[Math.min(3,rec.solved||0),0,0];
    rec.solved++;rec.levels[curLevel-1]=(rec.levels[curLevel-1]||0)+1;
    rec.best=Math.max(rec.best,stars);progress.byType[curType]=rec;
-   if(isDaily)progress.daily[todayKey()]=true;
+   if(isDaily)progress.daily[dailyKey]=true;
    saveProgress();
   }
   renderGame();
   const f2=document.getElementById('feedback');
-  f2.textContent=UI.correct();f2.className='feedback good';
+  f2.textContent=repeatDaily?UI.dailyAgain():explainUsed?UI.correctExplained():UI.correct();f2.className='feedback good';
  }else{
-  mistakes++;
+  mistakes++;saveDailyTry();
   renderGame();
   const f2=document.getElementById('feedback');
   f2.textContent=UI.tryAgain();f2.className='feedback try';
  }
 }
-function showHint(){if(hintLevel<3){hintLevel++;renderGame()}}
+function showHint(){if(hintLevel<3){hintLevel++;saveDailyTry();renderGame()}}
 function goHome(){view='home';stopScenes();render()}
 function toggleLang(){
  lang=lang==='ar'?'en':'ar';
@@ -1768,7 +1781,7 @@ function toggleLang(){
  render();
 }
 /* explanation scenes */
-function toggleExplain(){showExplain=!showExplain;sceneIdx=0;stopScenes();renderGame()}
+function toggleExplain(){showExplain=!showExplain;if(showExplain&&!solvedFlag){explainUsed=true;saveDailyTry()}sceneIdx=0;stopScenes();renderGame()}
 function renderExplain(){
  const slot=document.getElementById('explain-slot');if(!slot)return;
  const pr=present(puzzle),sc=pr.scenes[sceneIdx];
@@ -1807,7 +1820,7 @@ function stopScenes(){if(sceneTimer){clearInterval(sceneTimer);sceneTimer=null}}
  if(t&&GENERATORS[t]){
   startPuzzle(t,Number(q.get('level')||1),false);
   if(q.get('seed')){puzzle=GENERATORS[t](curLevel,mulberry32(Number(q.get('seed'))));renderGame()}
-  if(q.get('explain')!==null){showExplain=true;sceneIdx=Number(q.get('explain')||0);renderGame()}
+  if(q.get('explain')!==null){showExplain=true;explainUsed=true;sceneIdx=Number(q.get('explain')||0);renderGame()}
  }else render();
 })();
 </script>
