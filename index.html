@@ -727,6 +727,29 @@ function boardHTML(p,vals,hi,ann,play){
   }
   return svgWrap(400,s,'cancelling fraction');
  }
+ if(p.type==='sumdiff'&&ann.bars){
+  const stage=ann.bars;let s='';
+  const rows=[['circle',[]],['triangle',[p.d1]],['square',[p.d1,p.d2]]];
+  const x0=170,bw=250,bh=54;
+  if(stage>=2)s+=`<rect x="${x0-8}" y="52" width="${bw+16}" height="330" rx="14" fill="none" stroke="${COL.gold}" stroke-width="2.5"/>`+txt(x0+bw/2,38,lang==='ar'?'ثلاثة أساسات متساوية':'Three equal bases',COL.gold,22);
+  rows.forEach(([kind,extras],r)=>{
+   const y=86+r*112;
+   s+=shapeSVG(kind,74,y,30,'',false)+txt(128,y+11,'=',COL.txt,30);
+   const col=kind==='circle'?COL.cy:kind==='square'?COL.gold:COL.pink;
+   s+=`<rect x="${x0}" y="${y-bh/2}" width="${bw}" height="${bh}" rx="10" fill="rgba(70,90,180,.35)" stroke="${col}" stroke-width="3.5"/>`;
+   if(stage===2||stage===3)s+=txt(x0+bw/2,y+9,lang==='ar'?'الأساس':'Base',COL.txt,24);
+   if(stage>=4)s+=txt(x0+bw/2,y+10,p.base,COL.txt,28);
+   let ex=x0+bw+12;
+   extras.forEach(v=>{
+    s+=`<rect x="${ex}" y="${y-bh/2}" width="72" height="${bh}" rx="10" fill="rgba(245,197,66,.16)" stroke="${COL.gold}" stroke-width="3"/>`+txt(ex+36,y+10,'+'+v,COL.gold,26);
+    if(stage===3)s+=`<line x1="${ex-4}" y1="${y-bh/2-4}" x2="${ex+76}" y2="${y+bh/2+4}" stroke="${COL.red}" stroke-width="4"/>`;
+    ex+=84;
+   });
+   if(stage>=5)s+=txt(632,y+11,p[kind],COL.green,32);
+  });
+  if(stage===3)s+=txt(560,64,(lang==='ar'?'الزيادات ':'Extras ')+p.excess,COL.red,24);
+  return svgWrap(430,s,'sumdiff bars');
+ }
  if(p.lines||ann.lines){
   const lines=ann.lines||p.lines;let s='';const seen={};
   lines.forEach((line,r)=>{
@@ -950,11 +973,11 @@ function presentNew(p){
   const scenes=[];
   if(fromLargest)scenes.push(SC('فرق المثلث عن الدائرة','Triangle gap over circle',`المربع يزيد على الدائرة ${p.d1+p.d2} ويزيد على المثلث ${p.d2}، فالمثلث يزيد على الدائرة الفرق بينهما.` ,`The square exceeds the circle by ${p.d1+p.d2} and the triangle by ${p.d2}, so the triangle exceeds the circle by the difference.`,B((p.d1+p.d2)+' − '+p.d2+' = '+p.d1),{lines:[[sq,'−',ci,'=',p.d1+p.d2],[sq,'−',tr,'=',p.d2]]}));
   scenes.push(
-   SC('القاعدة','The base','الدائرة هي الأصغر، فهي القاعدة. المثلث قاعدة وزيادة، والمربع قاعدة وزيادتان.','The circle is smallest, so it is the base. The triangle is base plus an extra; the square is base plus two extras.',B('△ = ○ + '+p.d1,'□ = ○ + '+(p.d1+p.d2)),{lines:[[tr,'−',ci,'=',p.d1],[sq,'−',ci,'=',p.d1+p.d2]]}),
-   SC('نحذف الزيادات','Remove the extras',`الزيادات كلها ${p.excess}. نحذفها من المجموع ${p.total} فيبقى ثلاث قواعد متساوية.` ,`All extras total ${p.excess}. Remove them from ${p.total}; three equal bases remain.`,B(p.total+' − '+p.excess+' = '+(3*p.base)),{lines:[[ci,'+',ci,'+',ci,'=',3*p.base]]}),
-   SC('نقسم على ثلاثة','Divide by three','وبما أن الباقي ثلاث قواعد متساوية، نقسم على ثلاثة فتطلع القاعدة وهي الدائرة.','The remainder is three equal bases, so divide by three to get the base, the circle.',B((3*p.base)+' ÷ 3 = '+p.base),{lines:[[ci,'=',p.base]]},{circle:p.circle}),
-   SC('نضيف الزيادات','Add the extras back','نضيف كل زيادة لقاعدتها فيطلع المثلث والمربع.','Add each extra back to its base to get the triangle and square.',B(p.base+' + '+p.d1+' = '+p.triangle,p.triangle+' + '+p.d2+' = '+p.square),{lines:[[tr,'=',p.triangle],[sq,'=',p.square]]},{circle:p.circle,triangle:p.triangle,square:p.square}),
-   SC('نتحقق','Check','مجموع القيم الثلاث يطابق المعلوم.','The three values add to the given total.',B(p.circle+' + '+p.triangle+' + '+p.square+' = '+p.total),{lines:[[ci,'+',tr,'+',sq,'=',p.total]]},{circle:p.circle,triangle:p.triangle,square:p.square}));
+   SC('نرسم الأشرطة','Draw the bars','الدائرة هي الأصغر، فنجعلها الأساس. المثلث أساس وزيادة، والمربع أساس وزيادتان.','The circle is smallest, so it is the base. The triangle is base plus an extra; the square is base plus two extras.',B('△ = ○ + '+p.d1,'□ = ○ + '+(p.d1+p.d2)),{bars:1}),
+   SC('نعبّر عن الكل بالأساس','Write everything with the base','المثلث أساس وزيادة، والمربع أساس وزيادتان، فعندنا ثلاثة أساسات متساوية والزيادات فوقها.','The triangle is base plus an extra and the square base plus two extras: three equal bases with extras above them.','',{bars:2}),
+   SC('نحذف الزيادات','Remove the extras',`الزيادات كلها ${p.excess}. نحذفها من المجموع ${p.total} فيبقى ثلاث قواعد متساوية.` ,`All extras total ${p.excess}. Remove them from ${p.total}; three equal bases remain.`,B(p.total+' − '+p.excess+' = '+(3*p.base)),{bars:3}),
+   SC('نقسم على الأساسات الثلاثة','Divide by the three bases','وبما أن الأساسات الثلاثة متساوية، نقسم الباقي عليها فتطلع قيمة الأساس وهي الدائرة.','The three bases are equal, so divide the remainder by three to get the base, the circle.',B((3*p.base)+' ÷ 3 = '+p.base),{bars:4},{circle:p.circle}),
+   SC('نضيف الزيادات ونتحقق','Add the extras and check','الدائرة هي الأساس، ونضيف كل زيادة لأساسها فيطلع المثلث والمربع، ومجموع القيم الثلاث يطابق المعلوم.','The circle is the base; add each extra back to get the triangle and square, and the three values add to the given total.',B(p.circle+' + '+p.triangle+' + '+p.square+' = '+p.total),{bars:5},{circle:p.circle,triangle:p.triangle,square:p.square}));
   return{fields:[F('circle','الدائرة','Circle'),F('triangle','المثلث','Triangle'),F('square','المربع','Square')],
    prompt:fromLargest?L('المجموع معلوم، والفروق معطاة من المربع الأكبر. أوجد قيم الأشكال.','The total is known, with gaps given from the largest square. Find the shape values.')
                      :L('مجموع الأشكال الثلاثة معلوم، والفروق بينها معلومة. أوجد قيمها.','The three shapes total is known, and so are the gaps between them. Find their values.'),
