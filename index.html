@@ -1016,12 +1016,12 @@ function presentNew(p){
   const after=p.s2-p.b*p.s1;
   return{fields:[F('x','قيمة x','Value of x'),F('y','قيمة y','Value of y')],
    prompt:L('معادلتان بمجهولين. أوجد x وy.','Two equations, two unknowns. Find x and y.'),
-   hints:[L('انظر لمعامل y في المعادلتين.','Look at the y coefficient in both equations.'),L('اطرح المعادلة الأولى من الثانية مرتين.','Subtract the first equation from the second twice.'),L('يبقى x وحده، ثم عوّض في الأولى.','x remains alone; then substitute into the first.')],
+   hints:[L('انظر لمعامل y في المعادلتين.','Look at the y coefficient in both equations.'),L('اطرح المعادلة الأولى من الثانية، ثم اطرحها من المعادلة الجديدة مرة ثانية.','Subtract the first equation from the second, then subtract it from the new equation again.'),L('يبقى x وحده، ثم عوّض في الأولى.','x remains alone; then substitute into the first.')],
    scenes:[
     SC('المعادلتان','The equations','الأولى مجموع بسيط، والثانية نفس المجهولين بأوزان.','The first is a plain sum; the second weights the same unknowns.','',{lines:p.lines}),
-    SC('نطرح الأولى من الثانية','Subtract the first from the second','نطرح المعادلة الأولى من الثانية مرتين، فيلغي y نفسه.','Subtract the first equation from the second twice, and y cancels itself.',B(p.s2+' − 2 × '+p.s1+' = '+after),{lines:[[p.a+'x + '+p.b+'y','=',p.s2],['− 2 × ( x + y )','=',2*p.s1]]}),
-    SC('يبقى x','x remains','اللي يبقى هو x وحده، لأن الفرق بين معاملَي x واحد.','What remains is x alone, because the x coefficients differ by one.',B('x = '+p.x),{lines:[['x','=',p.x]]}),
-    SC('نعوّض في الأولى','Substitute into the first','نعوّض قيمة x في المعادلة الأولى فيطلع y.','Put x into the first equation to get y.',B(p.s1+' − '+p.x+' = '+p.y),{lines:[['y','=',p.y]]}),
+    SC('نطرح الأولى من الثانية','Subtract the first from the second','نطرح من المعادلة الثانية المعادلة الأولى، فيبقى عندنا معادلة جديدة أبسط.','Subtract the first equation from the second, leaving a simpler new equation.',B(p.s2+' − '+p.s1+' = '+(p.s2-p.s1)),{lines:[[p.a+'x + '+p.b+'y','=',p.s2],['− ( x + y )','=',p.s1],['2x + y','=',p.s2-p.s1]]}),
+    SC('نطرح الأولى مرة ثانية','Subtract the first again','نطرح من المعادلة الجديدة المعادلة الأولى مرة ثانية، فيلغي y نفسه ويبقى x وحده.','Subtract the first equation from the new one again; y cancels itself and x remains alone.',B((p.s2-p.s1)+' − '+p.s1+' = '+p.x),{lines:[['2x + y','=',p.s2-p.s1],['− ( x + y )','=',p.s1],['x','=',p.x]]}),
+    SC('نعوّض في الأولى','Substitute into the first','بما أننا عرفنا قيمة x، نعوّضها في المعادلة الأولى فيطلع y.','Now that we know x, substitute it into the first equation to get y.',B('y = '+p.s1+' − '+p.x,'y = '+p.y),{lines:[['x','=',p.x],['y','=',p.s1+' − '+p.x],['y','=',p.y]]}),
     SC('نتحقق','Check','نعوّض في المعادلة الثانية ونتأكد.','Check both values in the second equation.',B(p.a+' × '+p.x+' + '+p.b+' × '+p.y+' = '+p.s2),{lines:p.lines}),
    ]};
  }
