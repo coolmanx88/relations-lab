@@ -754,10 +754,13 @@ function boardHTML(p,vals,hi,ann,play){
  if(p.grid||ann.grid){
   const rows=ann.grid||p.grid;let s='';
   const cols=Math.max(...rows.map(r=>r.length));
-  const cw=cols>=4?92:104,ch=92,x0=340-cols*cw/2,y0=64;
+  const eq=ann.gridEq;
+  const cw=eq?96:cols>=4?92:104,ch=92;
+  const pitchX=eq?132:cw,pitchY=eq?128:ch;
+  const x0=eq?196:340-cols*cw/2,y0=eq?48:64;
   rows.forEach((row,r)=>row.forEach((cell,c)=>{
    if(cell==null)return;
-   const x=x0+c*cw,y=y0+r*ch;
+   const x=x0+c*pitchX,y=y0+r*pitchY;
    const given=cell.given,hiC=cell.hi;
    s+=`<rect x="${x+5}" y="${y+5}" width="${cw-10}" height="${ch-10}" rx="14" fill="${hiC?'rgba(244,114,182,.12)':COL.panel}" stroke="${hiC?COL.pink:given?'#5b6ca8':COL.gold}" stroke-width="${hiC?4:3}"/>`;
    if(play&&cell.id)s+=inputFO(x+12,y+22,cw-24,48,cell.id,inputs[cell.id],inputCls(cell.id),28);
@@ -768,8 +771,15 @@ function boardHTML(p,vals,hi,ann,play){
    }
   }));
   if(p.gridOp){s+=txt(x0-34,y0+ch+ch/2+12,p.gridOp,COL.txt,40);s+=`<line x1="${x0-58}" y1="${y0+2*ch-4}" x2="${x0+cols*cw+8}" y2="${y0+2*ch-4}" stroke="${COL.line}" stroke-width="4"/>`}
-  if(ann.gridLabels)ann.gridLabels.forEach(([x,y,t])=>{s+=chip(x,y,t,COL.gold)});
-  return svgWrap(y0+rows.length*ch+(ann.gridLabels?84:44),s,p.type);
+  if(eq){
+   const cx=c=>x0+c*pitchX+cw/2, cy=r=>y0+r*pitchY+ch/2;
+   eq.rowOps.forEach((op,r)=>{s+=txt((cx(0)+cx(1))/2,cy(r)+12,op,COL.txt,36)});
+   eq.colOps.forEach((op,c)=>{s+=txt(cx(c),(cy(0)+cy(1))/2+12,op,COL.txt,36)});
+   eq.rowVals.forEach((v,r)=>{s+=txt(x0+pitchX+cw+58,cy(r)+12,'= '+v,COL.gold,34)});
+   eq.colVals.forEach((v,c)=>{s+=txt(cx(c),y0+pitchY+ch+34,'‖',COL.txt,30);s+=txt(cx(c),y0+pitchY+ch+82,v,COL.gold,34)});
+   return svgWrap(y0+pitchY+ch+112,s,p.type);
+  }
+  return svgWrap(y0+rows.length*ch+44,s,p.type);
  }
  if(p.type==='net5'){
   const xs=[150,270,390,510],y=330;let s='';
@@ -1287,25 +1297,24 @@ function presentNew(p){
  }
  if(p.type==='grid2'){
   const cell=id=>({id});
-  const lab=(ar,en,v)=>L(ar,en)+' '+v;
-  let fields,prompt,hints,scenes,labels,answerFields=null;
+  let fields,prompt,hints,scenes,eq,answerFields=null;
   if(p.level===2){
    p.grid=[[cell('a'),cell('b')],[cell('c'),cell('d')]];
-   labels=[[185,46,lab('مجموع العلوي','Top sum',p.top)],[495,46,lab('فرق الأيمن','Right diff',p.rightDiff)],[185,286,lab('مجموع الأيسر','Left sum',p.left)],[495,286,lab('مجموع السفلي','Bottom sum',p.bottom)]];
+   eq={rowOps:['+','+'],colOps:['+','-'],rowVals:[p.top,p.bottom],colVals:[p.left,p.rightDiff]};
    fields=[F('a','الخانة العلوية اليسرى','Top-left'),F('b','الخانة العلوية اليمنى','Top-right'),F('c','الخانة السفلية اليسرى','Bottom-left'),F('d','الخانة السفلية اليمنى','Bottom-right')];
    prompt=L('مجموع الصف العلوي ومجموع الصف السفلي ومجموع العمود الأيسر وفرق العمود الأيمن معلومة. املأ الشبكة.','The top row sum, bottom row sum, left column sum and right column difference are known. Fill the grid.');
    hints=[L('اجمع الصف العلوي والعمود الأيسر: خانة تتكرر.','Add the top row and left column: one cell repeats.'),L('واجمع الصف السفلي وفرق الأيمن.','And add the bottom row and right difference.'),L('الفرق بين المجموعتين ضعف خانة.','The difference of the two groups is twice a cell.')];
    const g1=p.top+p.left,g2=p.bottom+p.rightDiff;
    scenes=[
-    SC('مجموعتان','Two groups','نجمع الصف العلوي والعمود الأيسر فتتكرر العلوية اليسرى، ونجمع الصف السفلي وفرق العمود الأيمن.','Add the top row and left column, repeating the top-left cell; add the bottom row and right difference.',B(p.top+' + '+p.left+' = '+g1,p.bottom+' + '+p.rightDiff+' = '+g2),{gridLabels:labels}),
-    SC('نلغي المشترك','Cancel the common part','المجموعة الثانية هي الخانتان الأخريان بلا تكرار، فطرحها من الأولى يلغي المشترك ويبقي ضعف العلوية اليسرى.','The second group is the other two cells without repetition, so subtracting it cancels the common part and leaves twice the top-left.',B(g1+' − '+g2+' = '+(2*p.a)),{gridLabels:labels}),
-    SC('خانة معزولة','One cell isolated','وبما أن الخانة تكررت في الحساب مرتين، نقسم على اثنين.','The cell was counted twice, so divide by two.',B((2*p.a)+' ÷ 2 = '+p.a),{gridLabels:labels},{a:p.a}),
-    SC('نكمل الشبكة','Complete the grid','كل خانة بعدها من مجموع صفها أو عمودها، والأخيرة من الفرق.','Each next cell comes from its row or column sum, the last from the difference.',B(p.top+' − '+p.a+' = '+p.b,p.left+' − '+p.a+' = '+p.c,p.b+' − '+p.rightDiff+' = '+p.d),{gridLabels:labels},{...S}),
+    SC('مجموعتان','Two groups','نجمع الصف العلوي والعمود الأيسر فتتكرر العلوية اليسرى، ونجمع الصف السفلي وفرق العمود الأيمن.','Add the top row and left column, repeating the top-left cell; add the bottom row and right difference.',B(p.top+' + '+p.left+' = '+g1,p.bottom+' + '+p.rightDiff+' = '+g2),{gridEq:eq}),
+    SC('نلغي المشترك','Cancel the common part','المجموعة الثانية هي الخانتان الأخريان بلا تكرار، فطرحها من الأولى يلغي المشترك ويبقي ضعف العلوية اليسرى.','The second group is the other two cells without repetition, so subtracting it cancels the common part and leaves twice the top-left.',B(g1+' − '+g2+' = '+(2*p.a)),{gridEq:eq}),
+    SC('خانة معزولة','One cell isolated','وبما أن الخانة تكررت في الحساب مرتين، نقسم على اثنين.','The cell was counted twice, so divide by two.',B((2*p.a)+' ÷ 2 = '+p.a),{gridEq:eq},{a:p.a}),
+    SC('نكمل الشبكة','Complete the grid','كل خانة بعدها من مجموع صفها أو عمودها، والأخيرة من الفرق.','Each next cell comes from its row or column sum, the last from the difference.',B(p.top+' − '+p.a+' = '+p.b,p.left+' − '+p.a+' = '+p.c,p.b+' − '+p.rightDiff+' = '+p.d),{gridEq:eq},{...S}),
    ];
   }else{
    const noInputs=p.level===3;
    p.grid=noInputs?[[{mark:'?'},{mark:'?'}],[{mark:'?'},{mark:'?'}]]:[[cell('a'),cell('b')],[cell('c'),cell('d')]];
-   labels=[[185,46,lab('مجموع العلوي','Top sum',p.top)],[495,46,lab('مجموع الأيمن','Right sum',p.right)],[185,286,lab('مجموع الأيسر','Left sum',p.left)],[495,286,lab('فرق السفلي','Bottom diff',p.bottomDiff)]];
+   eq={rowOps:['+','-'],colOps:['+','+'],rowVals:[p.top,p.bottomDiff],colVals:[p.left,p.right]};
    fields=noInputs?[F('diag','مجموع القطر','Diagonal sum')]:[F('a','الخانة العلوية اليسرى','Top-left'),F('b','الخانة العلوية اليمنى','Top-right'),F('c','الخانة السفلية اليسرى','Bottom-left'),F('d','الخانة السفلية اليمنى','Bottom-right')];
    if(noInputs)answerFields=fields;
    prompt=noInputs?L('مجموع الصف العلوي وفرق الصف السفلي ومجموعا العمودين معلومة. أوجد مجموع خانتي القطر فقط.','The top row sum, bottom row difference and both column sums are known. Find only the diagonal sum.')
@@ -1313,15 +1322,15 @@ function presentNew(p){
    hints=[L('اجمع الصف العلوي والعمود الأيسر: خانة تتكرر.','Add the top row and left column: one cell repeats.'),L('واجمع العمود الأيمن وفرق الصف السفلي.','And add the right column and bottom difference.'),L('الفرق بين المجموعتين ضعف خانة.','The difference of the two groups is twice a cell.')];
    const g1=p.top+p.left,g2=p.right+p.bottomDiff;
    scenes=[
-    SC('مجموعتان','Two groups','نجمع الصف العلوي والعمود الأيسر فتتكرر العلوية اليسرى، ونجمع العمود الأيمن وفرق الصف السفلي.','Add the top row and left column, repeating the top-left cell; add the right column and bottom difference.',B(p.top+' + '+p.left+' = '+g1,p.right+' + '+p.bottomDiff+' = '+g2),{gridLabels:labels}),
-    SC('نلغي المشترك','Cancel the common part','المجموعة الثانية هي الخانتان الأخريان بلا تكرار، فطرحها من الأولى يلغي المشترك ويبقي ضعف العلوية اليسرى.','The second group is the other two cells without repetition, so subtracting it cancels the common part and leaves twice the top-left.',B(g1+' − '+g2+' = '+(2*p.a)),{gridLabels:labels}),
-    SC('خانة معزولة','One cell isolated','وبما أن الخانة تكررت في الحساب مرتين، نقسم على اثنين.','The cell was counted twice, so divide by two.',B((2*p.a)+' ÷ 2 = '+p.a),{gridLabels:labels},{a:p.a}),
-    SC('نكمل الشبكة','Complete the grid','كل خانة بعدها من مجموع صفها أو عمودها، والأخيرة من الفرق.','Each next cell comes from its row or column sum, the last from the difference.',B(p.top+' − '+p.a+' = '+p.b,p.left+' − '+p.a+' = '+p.c,p.c+' − '+p.bottomDiff+' = '+p.d),{gridLabels:labels},{...S,a:p.a,b:p.b,c:p.c,d:p.d}),
+    SC('مجموعتان','Two groups','نجمع الصف العلوي والعمود الأيسر فتتكرر العلوية اليسرى، ونجمع العمود الأيمن وفرق الصف السفلي.','Add the top row and left column, repeating the top-left cell; add the right column and bottom difference.',B(p.top+' + '+p.left+' = '+g1,p.right+' + '+p.bottomDiff+' = '+g2),{gridEq:eq}),
+    SC('نلغي المشترك','Cancel the common part','المجموعة الثانية هي الخانتان الأخريان بلا تكرار، فطرحها من الأولى يلغي المشترك ويبقي ضعف العلوية اليسرى.','The second group is the other two cells without repetition, so subtracting it cancels the common part and leaves twice the top-left.',B(g1+' − '+g2+' = '+(2*p.a)),{gridEq:eq}),
+    SC('خانة معزولة','One cell isolated','وبما أن الخانة تكررت في الحساب مرتين، نقسم على اثنين.','The cell was counted twice, so divide by two.',B((2*p.a)+' ÷ 2 = '+p.a),{gridEq:eq},{a:p.a}),
+    SC('نكمل الشبكة','Complete the grid','كل خانة بعدها من مجموع صفها أو عمودها، والأخيرة من الفرق.','Each next cell comes from its row or column sum, the last from the difference.',B(p.top+' − '+p.a+' = '+p.b,p.left+' − '+p.a+' = '+p.c,p.c+' − '+p.bottomDiff+' = '+p.d),{gridEq:eq},{...S,a:p.a,b:p.b,c:p.c,d:p.d}),
    ];
-   if(noInputs)scenes.push(SC('مجموع القطر','The diagonal sum','خانتا القطر هما العلوية اليسرى والسفلية اليمنى، فنجمعهما.','The diagonal cells are top-left and bottom-right, so add them.',B(p.a+' + '+p.d+' = '+p.diag),{gridLabels:labels},{a:p.a,b:p.b,c:p.c,d:p.d}));
+   if(noInputs)scenes.push(SC('مجموع القطر','The diagonal sum','خانتا القطر هما العلوية اليسرى والسفلية اليمنى، فنجمعهما.','The diagonal cells are top-left and bottom-right, so add them.',B(p.a+' + '+p.d+' = '+p.diag),{gridEq:eq},{a:p.a,b:p.b,c:p.c,d:p.d}));
   }
   if(p.level===3)scenes.forEach(sc=>{sc.ann.grid=[[{id:'a'},{id:'b'}],[{id:'c'},{id:'d'}]]});
-  return{fields,answerFields,prompt,hints,scenes,boardAnn:{gridLabels:labels}};
+  return{fields,answerFields,prompt,hints,scenes,boardAnn:{gridEq:eq}};
  }
  if(p.type==='magic'){
   const givenSet=new Set(p.given.map(([a,b])=>a+','+b));
