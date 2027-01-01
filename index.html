@@ -114,15 +114,12 @@ const GENERATORS={
   const s=ri(rng,3,level===1?9:11);const circle=k*s,total=(k+2)*s,triangle=circle+triSq*s;
   return{type:'network',level,k,triSq,square:s,circle,total,triangle,solution:{square:s,circle,triangle}}},
  tree(level,rng){
-  if(level===1){const f=ri(rng,1,9),g=ri(rng,1,9),e=ri(rng,1,9),h=ri(rng,1,9);
-   const a=f+g,b=e+h,root=a+b;
-   return{type:'tree',level,f,g,e,h,a,b,root,solution:{a,b}}}
-  const hi=level===3?9:11;
+  const hi=level===1?11:9;
   let f=ri(rng,1,hi),g=ri(rng,1,hi);const e=ri(rng,1,hi),d=ri(rng,1,hi);
   let f1=null,f2=null;
-  if(level===3){f1=ri(rng,1,7);f2=ri(rng,1,7);f=f1+f2}
+  if(level>=2){f1=ri(rng,1,7);f2=ri(rng,1,7);f=f1+f2}
   const c=f+g,a=c+d,b=d+e,root=a+b;
-  return{type:'tree',level,f,g,e,d,c,a,b,root,f1,f2,solution:level===3?{f,c,d,a,b}:{c,d,a,b}}},
+  return{type:'tree',level,f,g,e,d,c,a,b,root,f1,f2,solution:level===1?{c,d,a,b}:level===2?{f,c,d,a,b}:{f1,f,c,d,b}}},
  row8(level,rng){const n=level===3?10:8,hi=level===1?6:9;
   const a=ri(rng,1,hi),b=ri(rng,1,hi),c=ri(rng,1,hi);
   const seq=Array.from({length:n},(_,i)=>[a,b,c][i%3]);
@@ -564,16 +561,12 @@ function boardHTML(p,vals,hi,ann,play){
  }
  if(p.type==='tree'){
   let B,E,inputsList;
-  if(p.level===1){
-   B={root:[340,56,p.root],a:[205,176,vals.a??''],b:[475,176,vals.b??''],
-      f:[120,316,p.f],g:[290,316,p.g],e:[390,316,p.e],h:[560,316,p.h]};
-   E=[['root','a'],['root','b'],['a','f'],['a','g'],['b','e'],['b','h']];inputsList=['a','b'];
-  }else if(p.level===3){
-   B={root:[340,52,p.root],a:[215,152,vals.a??''],b:[465,152,vals.b??''],
+  if(p.level>=2){
+   B={root:[340,52,p.root],a:[215,152,p.level===3?p.a:(vals.a??'')],b:[465,152,vals.b??''],
       c:[130,262,vals.c??''],d:[340,262,vals.d??''],e:[550,262,p.e],
-      f:[72,372,vals.f??''],g:[196,372,p.g],f1:[36,482,p.f1],f2:[118,482,p.f2]};
+      f:[72,372,vals.f??''],g:[196,372,p.g],f1:[36,482,p.level===3?(vals.f1??''):p.f1],f2:[118,482,p.f2]};
    E=[['root','a'],['root','b'],['a','c'],['a','d'],['b','d'],['b','e'],['c','f'],['c','g'],['f','f1'],['f','f2']];
-   inputsList=['a','b','c','d','f'];
+   inputsList=p.level===3?['b','c','d','f','f1']:['a','b','c','d','f'];
   }else{
    B={root:[340,56,p.root],a:[215,166,vals.a??''],b:[465,166,vals.b??''],
       c:[130,282,vals.c??''],d:[340,282,vals.d??''],e:[550,282,p.e],f:[72,398,p.f],g:[196,398,p.g]};
@@ -583,14 +576,14 @@ function boardHTML(p,vals,hi,ann,play){
   let s='';
   E.forEach(([u,v])=>{s+=lineTo(B[u][0],B[u][1],B[v][0],B[v][1],38,38)});
   Object.entries(B).forEach(([k,[x,y,v]])=>{
-   const isHi=hi.includes(k),shared=k==='d'&&p.level>1;
-   const bw=p.level===3&&['f1','f2'].includes(k)?72:92;
+   const isHi=hi.includes(k),shared=k==='d';
+   const bw=p.level>=2&&['f1','f2'].includes(k)?72:92;
    s+=`<rect x="${x-bw/2}" y="${y-34}" width="${bw}" height="68" rx="13" fill="${shared?'rgba(245,197,66,.12)':COL.panel}" stroke="${isHi?COL.pink:COL.gold}" stroke-width="${isHi?5:3}"/>`;
    if(shared)s+=`<circle cx="${x+34}" cy="${y-22}" r="6" fill="${COL.gold}"/>`;
    if(play&&inputsList.includes(k))s+=inputFO(x-40,y-24,80,48,k,inputs[k],inputCls(k),28);
    else if(v!==''&&v!=null)s+=txt(x,y+10,v,isHi?COL.pink:COL.txt,28);
   });
-  const baseH=p.level===1?382:p.level===3?540:452;
+  const baseH=p.level===1?452:540;
   if(ann.badge)s+=chip(340,baseH+26,ann.badge,COL.pink);
   return svgWrap(ann.badge?baseH+60:baseH,s,'sum tree');
  }
@@ -1510,20 +1503,7 @@ function present(p){
     {t:L('المثلث','The triangle'),b:L(`المثلث دائرة و${p.triSq===2?'مربعان':'مربع'}: `+M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)+'.',`The triangle is a circle plus ${p.triSq} square${p.triSq>1?'s':''}: `+M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)+'.'),vals:{...S},hi:[],badge:M(p.triSq===2?`${S.circle} + 2 × ${S.square} = ${S.triangle}`:`${S.circle} + ${S.square} = ${S.triangle}`)},
    ]};
  }
- if(p.type==='tree'&&p.level===1){
-  return{fields:[{id:'a',label:L('الفرع الأول','First branch')},{id:'b',label:L('الفرع الثاني','Second branch')}],
-   prompt:L('كل مربع يساوي مجموع المربعين المرتبطين به تحته. أوجد قيمتي الفرعين.','Each box equals the sum of the two boxes linked below it. Find the two branch values.'),
-   hints:[L('ابدأ من تحت، من الأرقام المعلومة.','Start at the bottom, from the given numbers.'),
-    L(`الفرع الأول يجمع ${p.f} و${p.g}.` ,`The first branch adds ${p.f} and ${p.g}.`),
-    L(`والفرع الثاني يجمع ${p.e} و${p.h}.` ,`The second branch adds ${p.e} and ${p.h}.`)],
-   scenes:[
-    {t:L('نبدأ من تحت','Start at the bottom'),b:L('كل فرع يجمع الرقمين اللي تحته.','Each branch adds the two numbers below it.'),vals:{},hi:['a','b'],badge:''},
-    {t:L('الفرع الأول','The first branch'),b:L(`الفرع الأول يجمع ${p.f} و${p.g}.` ,`The first branch adds ${p.f} and ${p.g}.`),vals:{a:S.a},hi:['a'],badge:M(`${p.f} + ${p.g} = ${S.a}`)},
-    {t:L('الفرع الثاني','The second branch'),b:L(`الفرع الثاني يجمع ${p.e} و${p.h}.` ,`The second branch adds ${p.e} and ${p.h}.`),vals:{a:S.a,b:S.b},hi:['b'],badge:M(`${p.e} + ${p.h} = ${S.b}`)},
-    {t:L('نتحقق من الجذر','Check the root'),b:L('مجموع الفرعين هو الجذر اللي فوق.','The two branches add up to the root above.'),vals:{...S},hi:['a','b'],badge:M(`${S.a} + ${S.b} = ${p.root}`)},
-   ]};
- }
- if(p.type==='tree'&&p.level===3){
+ if(p.type==='tree'&&p.level===2){
   const known=p.f+p.g,rest=p.root-known-p.e;
   return{fields:[{id:'f',label:L('المربع فوق '+p.f1+' و'+p.f2,'Box above '+p.f1+' and '+p.f2)},{id:'c',label:L('المربع فوقه والـ'+p.g,'Box above it and '+p.g)},{id:'d',label:L('المربع المشترك','Shared box')},{id:'a',label:L('الفرع الأول','First branch')},{id:'b',label:L('الفرع الثاني','Second branch')}],
    prompt:L('كل مربع يساوي مجموع المربعين المرتبطين به تحته، وفي الشجرة مربع مشترك وفرع أعمق. أكملها.','Each box equals the sum of the two boxes linked below it; the tree has a shared box and a deeper branch. Complete it.'),
@@ -1537,6 +1517,20 @@ function present(p){
     {t:L('انتبه للمشترك','Watch the shared box'),b:L('لا نحسبه مرة واحدة بل مرتين.','We do not count it once, but twice.'),vals:{f:p.f,c:known},hi:['d'],ann:{badge:`${known} + ${p.e} + 2×? = ${p.root}`},badge:L('المشترك تكرر مرتين لأنه في الفرعين','The shared box is counted twice because it is in both branches')},
     {t:L('نطرح المعروف','Subtract the known'),b:L(`نطرح المعروف ${known} و${p.e} من الجذر ${p.root}، فيبقى ${rest} وهو ضعف المشترك. وبما أنه تكرر مرتين نقسم على 2.` ,`Subtract the known ${known} and ${p.e} from the root ${p.root}; ${rest} remains, twice the shared box. It was counted twice, so divide by 2.`),vals:{f:p.f,c:known,d:S.d},hi:['d'],badge:M(`${p.root} − ${known} − ${p.e} = ${rest}`)+(lang==='ar'?' ، ':' · ')+M(`${rest} ÷ 2 = ${S.d}`)},
     {t:L('نكمل الشجرة','Complete the tree'),b:L('الفرع الأول '+M(`${known} + ${S.d} = ${S.a}`)+'، والثاني '+M(`${S.d} + ${p.e} = ${S.b}`)+'، ومجموعهما الجذر.','First branch '+M(`${known} + ${S.d} = ${S.a}`)+'; second '+M(`${S.d} + ${p.e} = ${S.b}`)+'; together they make the root.'),vals:{...S},hi:['a','b'],badge:M(`${S.a} + ${S.b} = ${p.root}`)},
+   ]};
+ }
+ if(p.type==='tree'&&p.level===3){
+  return{fields:[{id:'b',label:L('الفرع الثاني','Second branch')},{id:'d',label:L('المربع المشترك','Shared box')},{id:'c',label:L('المربع فوق الفرع العميق والـ'+p.g,'Box above the deep branch and '+p.g)},{id:'f',label:L('المربع العميق','Deep box')},{id:'f1',label:L('الورقة المجهولة','Unknown leaf')}],
+   prompt:L('كل مربع يساوي مجموع المربعين المرتبطين به تحته، والفرع الأول معلوم وورقة تحت مجهولة. أكمل الشجرة بالعكس.','Each box equals the sum of the two boxes linked below it; the first branch is given and one leaf below is unknown. Complete the tree backwards.'),
+   hints:[L('هذه المرة نشتغل بالعكس: من فوق لتحت.','This time work backwards: from the top down.'),
+    L('الفرع الثاني هو الجذر ناقص الفرع المعلوم.','The second branch is the root minus the given branch.'),
+    L('كل درجة ننزلها نطرح المعلوم اللي جنبها.','At each level down, subtract the known neighbour.')],
+   scenes:[
+    {t:L('نبدأ من فوق','Start at the top'),b:L(`الجذر ${p.root} والفرع الأول معلوم ${p.a}، فالفرع الثاني هو الباقي.` ,`The root is ${p.root} and the first branch is given as ${p.a}, so the second branch is what remains.`),vals:{b:S.b},hi:['b'],badge:M(`${p.root} − ${p.a} = ${S.b}`)},
+    {t:L('المربع المشترك','The shared box'),b:L(`الفرع الثاني ${S.b} يجمع المشترك والرقم المعلوم ${p.e}، فالمشترك هو الباقي.` ,`The second branch ${S.b} is the shared box plus the given ${p.e}, so the shared box is what remains.`),vals:{b:S.b,d:S.d},hi:['d'],badge:M(`${S.b} − ${p.e} = ${S.d}`)},
+    {t:L('ننزل درجة','One level down'),b:L(`الفرع الأول ${p.a} يجمع المربع اللي تحته والمشترك ${S.d}، فالمربع هو الباقي.` ,`The first branch ${p.a} is the box below it plus the shared ${S.d}, so that box is what remains.`),vals:{b:S.b,d:S.d,c:S.c},hi:['c'],badge:M(`${p.a} − ${S.d} = ${S.c}`)},
+    {t:L('المربع العميق','The deep box'),b:L(`المربع ${S.c} يجمع العميق والرقم المعلوم ${p.g}، فالعميق هو الباقي.` ,`The box ${S.c} is the deep box plus the given ${p.g}, so the deep box is what remains.`),vals:{b:S.b,d:S.d,c:S.c,f:S.f},hi:['f'],badge:M(`${S.c} − ${p.g} = ${S.f}`)},
+    {t:L('الورقة المجهولة','The unknown leaf'),b:L(`العميق ${S.f} يجمع الورقة المجهولة والرقم المعلوم ${p.f2}، فالورقة هي الباقي.` ,`The deep box ${S.f} is the unknown leaf plus the given ${p.f2}, so the leaf is what remains.`),vals:{...S},hi:['f1'],badge:M(`${S.f} − ${p.f2} = ${S.f1}`)},
    ]};
  }
  if(p.type==='tree'){
