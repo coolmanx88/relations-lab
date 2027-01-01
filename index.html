@@ -1088,22 +1088,25 @@ function presentNew(p){
   if(p.level===1)scenes=[
    SC('العدد أولي','The number is prime',`${p.P} عدد أولي، فلا يتحلل إلا إلى واحد في نفسه.` ,`${p.P} is prime, so it factors only as one times itself.`,B(p.P+' = 1 × '+p.P),{lines:p.lines}),
    SC('المجموع والفرق','Sum and difference','المجموع أكبر من الفرق دائمًا لعددين موجبين، فالمجموع هو العدد كله والفرق واحد.','For positive numbers the sum exceeds the difference, so the sum is the whole number and the difference is one.',B('A + B = '+p.P,'A − B = 1'),{lines:[['A + B','=',p.P],['A − B','=',1]]}),
-   SC('نجمع المعادلتين','Add the equations','بجمعهما يروح B ويبقى ضعف A.','Adding them removes B and leaves twice A.',B(p.P+' + 1 = '+(p.P+1),'2A = '+(p.P+1)),{lines:[['2A','=',p.P+1]]}),
-   SC('قيمتا A وB','A and B','نقسم على اثنين فيطلع A، ونطرحه من المجموع فيطلع B.','Divide by two for A; subtract it from the sum for B.',B((p.P+1)+' ÷ 2 = '+p.A,p.P+' − '+p.A+' = '+p.B),{lines:[['A','=',p.A],['B','=',p.B]]}),
+   SC('نجمع المعادلتين','Add the equations','إذا جمعنا المعادلتين يروح B ويبقى ضعف A.','If we add the two equations, B goes and twice A remains.',B(p.P+' + 1 = '+(p.P+1),'2A = '+(p.P+1)),{lines:[['A + B','=',p.P],['+ ( A − B )','=',1],['2A','=',p.P+1]]}),
+   SC('نقسم الطرفين على اثنين','Divide both sides by two','عندنا ضعف A يساوي '+(p.P+1)+'، فنقسم الطرفين على اثنين فيطلع A وحده.','Twice A equals '+(p.P+1)+', so divide both sides by two and A stands alone.',B('2A ÷ 2 = '+(p.P+1)+' ÷ 2'),{lines:[['2A','=',p.P+1],['2A ÷ 2','=',(p.P+1)+' ÷ 2'],['A','=',p.A]]}),
+   SC('قيمة B','The value of B','بما أننا عرفنا A، نطرحه من المجموع فيطلع B.','Now that we know A, subtract it from the sum to get B.',B(p.P+' − '+p.A+' = '+p.B),{lines:[['A + B','=',p.P],['A','=',p.A],['B','=',p.B]]}),
    SC('نتحقق','Check','المجموع في الفرق يطابق المعلوم.','Sum times difference matches the given number.',B((p.A+p.B)+' × '+(p.A-p.B)+' = '+p.P),{lines:p.lines}),
   ];
   else if(p.level===2)scenes=[
    SC('نقسم على المجموع المعلوم','Divide by the known sum','حاصل الضرب هو المجموع في الفرق، والمجموع معلوم، فالقسمة عليه تعطي الفرق.','The product is sum times difference, and the sum is known, so dividing by it gives the difference.',B(p.P+' ÷ '+p.sum+' = '+p.diff),{lines:p.lines}),
    SC('المجموع والفرق','Sum and difference','الآن عندنا مجموع العددين وفرقهما معًا.','Now we have both the sum and the difference.',B('A + B = '+p.sum,'A − B = '+p.diff),{lines:[['A + B','=',p.sum],['A − B','=',p.diff]]}),
-   SC('نجمع المعادلتين','Add the equations','بجمعهما يروح B ويبقى ضعف A.','Adding them removes B and leaves twice A.',B(p.sum+' + '+p.diff+' = '+(2*p.A),'2A = '+(2*p.A)),{lines:[['2A','=',2*p.A]]}),
-   SC('قيمتا A وB','A and B','نقسم على اثنين فيطلع A، ونطرحه من المجموع فيطلع B.','Divide by two for A; subtract it from the sum for B.',B((2*p.A)+' ÷ 2 = '+p.A,p.sum+' − '+p.A+' = '+p.B),{lines:[['A','=',p.A],['B','=',p.B]]}),
+   SC('نجمع المعادلتين','Add the equations','إذا جمعنا المعادلتين يروح B ويبقى ضعف A.','If we add the two equations, B goes and twice A remains.',B(p.sum+' + '+p.diff+' = '+(2*p.A),'2A = '+(2*p.A)),{lines:[['A + B','=',p.sum],['+ ( A − B )','=',p.diff],['2A','=',2*p.A]]}),
+   SC('نقسم الطرفين على اثنين','Divide both sides by two','عندنا ضعف A يساوي '+(2*p.A)+'، فنقسم الطرفين على اثنين فيطلع A وحده.','Twice A equals '+(2*p.A)+', so divide both sides by two and A stands alone.',B('2A ÷ 2 = '+(2*p.A)+' ÷ 2'),{lines:[['2A','=',2*p.A],['2A ÷ 2','=',(2*p.A)+' ÷ 2'],['A','=',p.A]]}),
+   SC('قيمة B','The value of B','بما أننا عرفنا A، نطرحه من المجموع فيطلع B.','Now that we know A, subtract it from the sum to get B.',B(p.sum+' − '+p.A+' = '+p.B),{lines:[['A + B','=',p.sum],['A','=',p.A],['B','=',p.B]]}),
    SC('نتحقق','Check','المجموع في الفرق يطابق المعلوم.','Sum times difference matches the given number.',B(p.sum+' × '+p.diff+' = '+p.P),{lines:p.lines}),
   ];
   else scenes=[
    SC('نقسم على الفرق المعلوم','Divide by the known difference','حاصل الضرب هو المجموع في الفرق، والفرق معلوم، فالقسمة عليه تعطي المجموع.','The product is sum times difference, and the difference is known, so dividing by it gives the sum.',B(p.P+' ÷ '+p.diff+' = '+p.sum),{lines:p.lines}),
    SC('المجموع والفرق','Sum and difference','الآن عندنا مجموع العددين وفرقهما معًا.','Now we have both the sum and the difference.',B('A + B = '+p.sum,'A − B = '+p.diff),{lines:[['A + B','=',p.sum],['A − B','=',p.diff]]}),
-   SC('نجمع المعادلتين','Add the equations','بجمعهما يروح B ويبقى ضعف A.','Adding them removes B and leaves twice A.',B(p.sum+' + '+p.diff+' = '+(2*p.A),'2A = '+(2*p.A)),{lines:[['2A','=',2*p.A]]}),
-   SC('قيمتا A وB','A and B','نقسم على اثنين فيطلع A، ونطرحه من المجموع فيطلع B.','Divide by two for A; subtract it from the sum for B.',B((2*p.A)+' ÷ 2 = '+p.A,p.sum+' − '+p.A+' = '+p.B),{lines:[['A','=',p.A],['B','=',p.B]]}),
+   SC('نجمع المعادلتين','Add the equations','إذا جمعنا المعادلتين يروح B ويبقى ضعف A.','If we add the two equations, B goes and twice A remains.',B(p.sum+' + '+p.diff+' = '+(2*p.A),'2A = '+(2*p.A)),{lines:[['A + B','=',p.sum],['+ ( A − B )','=',p.diff],['2A','=',2*p.A]]}),
+   SC('نقسم الطرفين على اثنين','Divide both sides by two','عندنا ضعف A يساوي '+(2*p.A)+'، فنقسم الطرفين على اثنين فيطلع A وحده.','Twice A equals '+(2*p.A)+', so divide both sides by two and A stands alone.',B('2A ÷ 2 = '+(2*p.A)+' ÷ 2'),{lines:[['2A','=',2*p.A],['2A ÷ 2','=',(2*p.A)+' ÷ 2'],['A','=',p.A]]}),
+   SC('قيمة B','The value of B','بما أننا عرفنا A، نطرحه من المجموع فيطلع B.','Now that we know A, subtract it from the sum to get B.',B(p.sum+' − '+p.A+' = '+p.B),{lines:[['A + B','=',p.sum],['A','=',p.A],['B','=',p.B]]}),
    SC('نتحقق','Check','المجموع في الفرق يطابق المعلوم.','Sum times difference matches the given number.',B(p.sum+' × '+p.diff+' = '+p.P),{lines:p.lines}),
   ];
   return{fields:[F('A','قيمة A','Value of A'),F('B','قيمة B','Value of B')],
