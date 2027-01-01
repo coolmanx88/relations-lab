@@ -86,7 +86,7 @@ svg.board-svg{max-width:100%;height:auto}
 .explain{margin-top:26px;background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:26px 20px}
 .explain h3{text-align:center;margin:0 0 6px;font-size:25px}
 .scene-title{text-align:center;color:var(--gold);font-weight:800;font-size:20px;margin:14px 0 4px}
-.scene-body{text-align:center;color:#c6d0f2;line-height:1.85;max-width:720px;margin:0 auto 16px}
+.scene-body{text-align:center;color:#ffd97a;font-size:17px;font-weight:600;line-height:1.9;max-width:720px;margin:0 auto 16px}
 .dots{display:flex;gap:7px;justify-content:center;margin:16px 0 4px}
 .dots i{width:9px;height:9px;border-radius:50%;background:#33427c}.dots i.on{background:var(--gold)}
 footer{margin-top:44px;color:var(--mut);text-align:center;font-size:14px;line-height:1.8}
@@ -750,6 +750,30 @@ function boardHTML(p,vals,hi,ann,play){
   if(stage===5)s+=txt(560,64,(lang==='ar'?'الزيادات ':'Extras ')+p.excess,COL.red,24);
   return svgWrap(430,s,'sumdiff bars');
  }
+ if(p.type==='repdigit'&&ann.stack){
+  const stage=ann.stack;let s='';
+  const order=p.terms.map((n,i)=>({n,sign:p.signs[i]})).sort((a,b)=>a.n-b.n);
+  const dw=46,xRight=452,y0=78,rowH=76;
+  const maxN=Math.max(...order.map(o=>o.n));
+  const colFromRight=ann.col==='tens'?1:ann.col==='hundreds'?maxN-1:0;
+  const colName=ann.col==='tens'?(lang==='ar'?'العشرات':'Tens'):ann.col==='hundreds'?(lang==='ar'?'المئات':'Hundreds'):(lang==='ar'?'الآحاد':'Units');
+  if(stage>=2&&stage<5)s+=`<rect x="${xRight-(colFromRight+1)*dw+4}" y="${y0-44}" width="${dw-8}" height="${order.length*rowH+16}" rx="12" fill="rgba(245,197,66,.12)" stroke="${COL.gold}" stroke-width="2.5"/>`+txt(xRight-(colFromRight+.5)*dw,y0-58,colName,COL.gold,22);
+  order.forEach((t,r)=>{
+   const y=y0+r*rowH;
+   if(r>0||t.sign<0)s+=txt(xRight-Math.max(...order.map(o=>o.n))*dw-44,y+12,t.sign<0?'−':'+',COL.txt,34);
+   for(let k=0;k<t.n;k++){
+    const cx=xRight-(t.n-k)*dw+dw/2;
+    const ch=stage>=5?String(p.A):'A';
+    s+=txt(cx,y+13,ch,(t.n-1-k)===colFromRight&&stage>=2&&stage<5?COL.gold:COL.txt,40);
+   }
+  });
+  const yLine=y0+order.length*rowH-34;
+  s+=`<line x1="${xRight-Math.max(...order.map(o=>o.n))*dw-78}" y1="${yLine}" x2="${xRight+16}" y2="${yLine}" stroke="${COL.line}" stroke-width="4"/>`;
+  const tot=String(Math.abs(p.total));
+  for(let k=0;k<tot.length;k++)s+=txt(xRight-(tot.length-k)*dw+dw/2,yLine+62,tot[k],COL.gold,40);
+  if(p.total<0)s+=txt(xRight-tot.length*dw-30,yLine+62,'−',COL.gold,40);
+  return svgWrap(yLine+104,s,'repdigit stack');
+ }
  if(p.lines||ann.lines){
   const lines=ann.lines||p.lines;let s='';const seen={};
   lines.forEach((line,r)=>{
@@ -1128,14 +1152,22 @@ function presentNew(p){
   return{fields:[F('A','قيمة الرقم A','Digit A')],
    prompt:p.level===3?L('A رقم واحد يتكرر، والعملية طرح. أوجد الرقم.','A is one repeated digit, and the operation is subtraction. Find the digit.')
      :L('A رقم واحد يتكرر في كل حد. أوجده.','A is one digit repeated in every term. Find it.'),
-   hints:[L('رتّب الحدود بقيمتها الموضعية.','Lay the terms out by place value.'),L('انظر لخانة الآحاد وحدها.','Look at the units column alone.'),L('جرّب المرشحين اللي تحققهم الآحاد على المجموع كله.','Test the candidates allowed by the units against the whole total.')],
-   scenes:[
-    SC('القيمة الموضعية','Place value','كل حد هو الرقم نفسه مكررًا، وقيمته تكبر بمنزلته.','Each term repeats the same digit, growing by place value.',B(expr),{lines:p.lines}),
-    SC('خانة الآحاد','The units column',`في الآحاد يظهر A بمعامل ${unitsCoeff}، فحاصل ${unitsCoeff} في A ينتهي برقم آحاد الناتج ${((p.total%10)+10)%10}.` ,`In the units, A appears with coefficient ${unitsCoeff}, so ${unitsCoeff} times A ends in the result units digit ${((p.total%10)+10)%10}.`,B(unitsCoeff+' × A'),{lines:p.lines}),
-    SC('المرشحون','The candidates',`الأرقام اللي تحقق شرط الآحاد هي: ${cands.join('، ')}. غيرها مستبعد.` ,`The digits satisfying the units condition are: ${cands.join(', ')}. The rest are excluded.`,B('A ∈ { '+cands.join(' , ')+' }'),{lines:p.lines}),
-    SC('نختبر على الكل','Test against the whole',`نعوّض كل مرشح في العملية كلها؛ واحد فقط يعطي الناتج المعلوم ${p.total}.` ,`Put each candidate into the whole expression; only one gives the known result ${p.total}.`,B(cands.map((d,i)=>d+' → '+candTotals[i]).join(' · ')),{lines:p.lines}),
-    SC('نتحقق','Check','نعوّض الرقم في كل حد ونحسب.','Put the digit into every term and compute.',B(p.terms.map((n,i)=>(i?(p.signs[i]<0?' − ':' + '):'')+String(p.A).repeat(n)).join('')+' = '+p.total),{lines:p.lines}),
-   ]};
+   hints:[L('رصّ الحدود فوق بعض من الأصغر للأكبر.','Stack the terms one above another, smallest to largest.'),L('انظر لخانة الآحاد وحدها.','Look at the units column alone.'),L('جرّب المرشحين اللي تحققهم الآحاد على المجموع كله.','Test the candidates allowed by the units against the whole total.')],
+   scenes:(()=>{
+    const maxN=Math.max(...p.terms),rep=(10**maxN-1)/9;
+    const hi=p.total>0?Math.floor(p.total/rep):9;
+    const afterBound=cands.filter(d=>d<=hi);
+    const lead=Number(String(Math.abs(p.total))[0]);const near=[lead-1,lead].includes(p.A)?[lead-1,lead]:[hi-1,hi];
+    const tensCoeff=p.terms.reduce((sum,n,i)=>sum+(n>=2?p.signs[i]:0),0);
+    const arr=[
+     SC('نرصّها فوق بعض','Stack them up','نرصّ الحدود فوق بعض من الأصغر للأكبر، فتظهر المنازل: آحاد تحت آحاد وعشرات تحت عشرات.','Stack the terms one above another, smallest to largest, so the places line up: units under units, tens under tens.',B(expr),{stack:1}),
+     SC('خانة الآحاد تستبعد أكثر الأرقام','The units column excludes most digits',`في الآحاد عندنا ${unitsCoeff} مرات A، وناتجها ينتهي بـ ${((p.total%10)+10)%10}. الأرقام اللي تحقق هذا فقط هي: ${cands.join(' أو ')}، وكل رقم غيرها مستبعد.` ,`In the units we have ${unitsCoeff} copies of A, ending in ${((p.total%10)+10)%10}. Only these digits can do that: ${cands.join(' or ')}; every other digit is excluded.`,B(unitsCoeff+' × A → …'+((p.total%10)+10)%10,'A ∈ { '+cands.join(' , ')+' }'),{stack:2,col:'units'}),
+     ...(cands.length>1?[SC('عمود العشرات يستبعد الباقي','The tens column excludes the rest',`نجرّب كل مرشح في عمود العشرات مع الحمل من الآحاد: لازم يطابق عشرات الناتج ${Math.floor(Math.abs(p.total)/10)%10}. اللي ما يطابق مستبعد، فيبقى ${p.A} وحده.` ,`Test each candidate in the tens column with the carry from the units: it must match the result tens digit ${Math.floor(Math.abs(p.total)/10)%10}. The one that does not match is excluded, leaving ${p.A} alone.`,B(cands.map(d=>{const u=unitsCoeff*d,carry=Math.floor(u/10),t=tensCoeff*d+carry;return d+': '+tensCoeff+'×'+d+'+'+carry+'='+t+' '+(d===p.A?'✓':'✗')}).join(' · ')),{stack:4,col:'tens'})]:[]),
+     SC('أول رقم في الناتج يضيّق الخيار','The first digit of the result narrows it',`الناتج ${p.total} يبدأ بـ ${lead}، فالرقم A حوله: إما ${near[0]} أو ${near[1]}. ومع مرشحي الآحاد ${cands.join(' أو ')} يبقى ${p.A} وحده.` ,`The result ${p.total} starts with ${lead}, so A is around it: either ${near[0]} or ${near[1]}. With the units candidates ${cands.join(' or ')}, only ${p.A} remains.`,B('A ∈ { '+near.join(' , ')+' }'),{stack:3,col:'hundreds'}),
+    ];
+    arr.push(SC('نتحقق','Check','نعوّض الرقم في كل حد ونحسب، مرصوصة فوق بعض.','Put the digit into every term and compute, stacked up.',B(p.terms.map((n,i)=>(i?(p.signs[i]<0?' − ':' + '):'')+String(p.A).repeat(n)).join('')+' = '+p.total),{stack:5}));
+    return arr;
+   })()};
  }
  if(p.type==='mental'){
   p.frac={level:p.level,a:p.a,b:p.b,c:p.c,ans:p.ans,k:p.k,f:p.f,extra:p.extra,total:p.total};
