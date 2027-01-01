@@ -809,7 +809,6 @@ function boardHTML(p,vals,hi,ann,play){
   const stage=ann.stage||0;let s='';
   if(play){s+=txt(340,150,`A×B = ${p.ab}`,COL.txt,44)+txt(340,240,`A×C = ${p.ac}`,COL.txt,44)+txt(340,330,`B×C = ${p.bc}`,COL.txt,44)+txt(340,430,'A + B + C = ?',COL.gold,40);return svgWrap(500,s,'pairwise products')}
   const X=170,Y=70,S=340;
-  s+=`<rect x="${X}" y="${Y}" width="${S}" height="${S}" fill="none" stroke="${COL.txt}" stroke-width="3"/>`;
   const fx=X+S*p.o1/p.side, fy=Y+S*p.o2/p.side;
   const rect=(x,y,w,h,col,label,fill=true)=>{
    s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill?col+'33':'none'}" stroke="${col}" stroke-width="3"/>`;
@@ -819,8 +818,12 @@ function boardHTML(p,vals,hi,ann,play){
   if(stage>=1)rect(X,Y,fx-X,fy-Y,COL.cy,String(p12));
   if(stage>=2){rect(X,fy,fx-X,Y+S-fy,COL.pink,String(pieceBelow));rect(X,Y,fx-X,S,COL.pink,'',false)}
   if(stage>=3){rect(fx,Y,X+S-fx,fy-Y,COL.gold,String(pieceRight));rect(X,Y,S,fy-Y,COL.gold,'',false)}
-  if(stage>=4)rect(fx,fy,X+S-fx,Y+S-fy,COL.green,String(miss));
-  s+=txt(X+S/2,Y-24,p.names.side,COL.txt,28)+txt(X-30,Y+S/2,p.names.side,COL.txt,28);
+  if(stage===4)rect(fx,fy,X+S-fx,Y+S-fy,COL.green,'?');
+  if(stage>=5)rect(fx,fy,X+S-fx,Y+S-fy,COL.green,String(miss));
+  if(stage===1)s+=txt((X+fx)/2,Y-24,p.names.o1,COL.txt,28)+txt(X-30,(Y+fy)/2,p.names.o2,COL.txt,28);
+  if(stage===2)s+=txt((X+fx)/2,Y-24,p.names.o1,COL.txt,28)+txt(X-30,Y+S/2,p.names.side,COL.txt,28);
+  if(stage===3)s+=txt(X+S/2,Y-24,p.names.side,COL.txt,28)+txt(X-30,(Y+fy)/2,p.names.o2,COL.txt,28);
+  if(stage>=5)s+=txt(X+S/2,Y-24,p.names.side,COL.txt,28)+txt(X-30,Y+S/2,p.names.side,COL.txt,28);
   if(play)s+=txt(340,462,`AB = ${p.ab} , AC = ${p.ac} , BC = ${p.bc}`,COL.gold,28);
   return svgWrap(play?500:452,s,'pairwise products area');
  }
@@ -1201,18 +1204,17 @@ function presentNew(p){
    prompt:p.level===3?L('حواصل ضرب كل زوج معلومة. أوجد مجموع الأعداد الثلاثة فقط.','Each pair product is known. Find only the sum of the three numbers.')
      :p.level===2?L('حواصل ضرب كل زوج معلومة. أوجد الأعداد ومجموعها.','Each pair product is known. Find the numbers and their sum.')
      :L('حواصل ضرب كل زوج معلومة. أوجد الأعداد ومجموعها.','Each pair product is known. Find the numbers and their sum.'),
-   hints:[L('مثّل الحواصل مساحات داخل مربع ضلعه '+sn+'.','Draw the products as areas inside a square of side '+sn+'.'),
-          L('ارسم مستطيل '+pr(n1,n2)+' أولًا، ثم مدّه لجهتين.','Draw the '+pr(n1,n2)+' rectangle first, then extend it both ways.'),
+   hints:[L('مثّل كل حاصل مساحة مستطيل، وابدأ بالمستطيل الصغير '+pr(n1,n2)+'.','Draw each product as a rectangle area, starting with the small '+pr(n1,n2)+' rectangle.'),
+          L('مدّ المستطيل لتحت ثم يمين، قطعة قطعة، حتى يكتمل مربع ضلعه '+sn+'.','Extend it downward then rightward, piece by piece, until a square of side '+sn+' is complete.'),
           L('المستطيل الباقي علاقته بجيرانه تحدد مساحته.','The remaining rectangle is fixed by its relation to its neighbours.')],
    scenes:[
-    SC('مربع ضلعه '+sn,'A square of side '+sn,'نرسم مربعًا ضلعه '+sn+'، وحواصل الضرب مساحات مستطيلات داخله.','Draw a square of side '+sn+'; the products are rectangle areas inside it.','',{stage:0}),
-    SC('المستطيل الأول '+pr(n1,n2),'First rectangle '+pr(n1,n2),'نرسم مستطيل '+pr(n1,n2)+' أولًا في الزاوية، مساحته معلومة.','Draw the '+pr(n1,n2)+' rectangle first in the corner; its area is known.',B(pr(n1,n2)+' = '+p12),{stage:1}),
-    SC('نمدّه إلى '+pr(n1,sn),'Extend to '+pr(n1,sn),'نمد المستطيل لأسفل حتى يصير عرضه '+n1+' وطوله '+sn+'، فمساحته '+pr(n1,sn)+' المعلومة، والقطعة تحته هي الفرق.','Extend it downward until it is '+n1+' wide and '+sn+' tall, area '+pr(n1,sn)+'; the piece below the first rectangle is the difference.',B(pSide1+' − '+p12+' = '+pieceBelow),{stage:2}),
-    SC('ثم إلى '+pr(n2,sn),'Then to '+pr(n2,sn),'ونمدّه يمينًا حتى يصير ارتفاعه '+n2+' وعرضه '+sn+'، فمساحته '+pr(n2,sn)+'، والقطعة يمين الأول هي الفرق.','Extend it rightward until it is '+n2+' tall and '+sn+' wide, area '+pr(n2,sn)+'; the piece right of the first rectangle is the difference.',B(pSide2+' − '+p12+' = '+pieceRight),{stage:3}),
+    SC('المستطيل الأول '+pr(n1,n2),'First rectangle '+pr(n1,n2),'نبدأ بالمستطيل الصغير '+pr(n1,n2)+' وحده، مساحته معلومة.','Start with the small '+pr(n1,n2)+' rectangle alone; its area is known.',B(pr(n1,n2)+' = '+p12),{stage:1}),
+    SC('نمدّه إلى '+pr(n1,sn),'Extend to '+pr(n1,sn),'نمد المستطيل لأسفل حتى يصير عرضه '+n1+' وطوله '+sn+'، فمساحته '+pr(n1,sn)+' المعلومة، والقطعة تحته هي الفرق.','Extend it downward until it is '+n1+' wide and '+sn+' tall, area '+pr(n1,sn)+'; the piece below the first rectangle is the difference.',B(pr(n1,sn)+' = '+pSide1,pSide1+' − '+p12+' = '+pieceBelow),{stage:2}),
+    SC('ثم إلى '+pr(n2,sn),'Then to '+pr(n2,sn),'ونمدّه يمينًا حتى يصير ارتفاعه '+n2+' وعرضه '+sn+'، فمساحته '+pr(n2,sn)+'، والقطعة يمين الأول هي الفرق.','Extend it rightward until it is '+n2+' tall and '+sn+' wide, area '+pr(n2,sn)+'; the piece right of the first rectangle is the difference.',B(pr(n2,sn)+' = '+pSide2,pSide2+' − '+p12+' = '+pieceRight),{stage:3}),
     SC('المستطيل الباقي','The remaining rectangle','العمودان لهما الارتفاعان نفسهما، فنسبة القطعة الباقية إلى اللي فوقها كنسبة القطعة السفلية إلى الأولى.','Both columns share the same heights, so the remaining piece over the piece above it equals the lower piece over the first rectangle.',B('? ÷ '+pieceRight+' = '+pieceBelow+' ÷ '+p12,'? = '+miss),{stage:4}),
-    SC('مساحة المربع كاملة','The whole square area','نجمع القطع الأربع فتكتمل مساحة المربع، وهي '+sn+' في '+sn+'.','Add the four pieces to complete the square area, which is '+sn+' times '+sn+'.',B(p12+' + '+pieceBelow+' + '+pieceRight+' + '+miss+' = '+(p.side*p.side)),{stage:4}),
-    SC('كيف عرفنا '+sn,'How we know '+sn,`مساحة المربع ${p.side*p.side} وهي ${sn} في ${sn}، فـ${sn} هو الجذر التربيعي لها.` ,`The square area is ${p.side*p.side}, which is ${sn} times ${sn}, so ${sn} is its square root.`,B(sn+' = '+p.side),{stage:4}),
-    SC('بقية الأعداد والمجموع','The other numbers and sum','نقسم كل حاصل فيه '+sn+' عليه فيطلع العددان الآخران، ثم نجمع الكل.',`Divide each product containing ${sn} by ${sn} for the other two numbers, then add all three.`,B(n1+' = '+pSide1+' ÷ '+p.side+' = '+p.o1,n2+' = '+pSide2+' ÷ '+p.side+' = '+p.o2,'A + B + C = '+p.sum),{stage:4}),
+    SC('اكتمل الشكل مربعًا','The shape completes a square','الحين اكتمل الشكل مربعًا ضلعه '+sn+'، ونجمع القطع الأربع فتكون مساحته '+sn+' في '+sn+'.','Now the shape completes a square of side '+sn+'; adding the four pieces gives its area, '+sn+' times '+sn+'.',B(p12+' + '+pieceBelow+' + '+pieceRight+' + '+miss+' = '+(p.side*p.side)),{stage:5}),
+    SC('كيف عرفنا '+sn,'How we know '+sn,`مساحة المربع ${p.side*p.side} وهي ${sn} في ${sn}، فـ${sn} هو الجذر التربيعي لها.` ,`The square area is ${p.side*p.side}, which is ${sn} times ${sn}, so ${sn} is its square root.`,B((p.side*p.side)+' = '+sn+' × '+sn,sn+' = '+p.side),{stage:5}),
+    SC('بقية الأعداد والمجموع','The other numbers and sum','نقسم كل حاصل فيه '+sn+' عليه فيطلع العددان الآخران، ثم نجمع الكل.',`Divide each product containing ${sn} by ${sn} for the other two numbers, then add all three.`,B(n1+' = '+pSide1+' ÷ '+p.side+' = '+p.o1,n2+' = '+pSide2+' ÷ '+p.side+' = '+p.o2,'A + B + C = '+p.sum),{stage:5}),
    ]};
  }
  if(p.type==='missingdigits'){
